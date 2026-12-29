@@ -20,6 +20,12 @@ from tests.support import Workspace, call
 from tests.test_acquisition import Hub
 
 
+def _redact_workspace(err, tmp):
+    while isinstance(err, OSError) and err.filename == tmp.name:
+        err.filename = "<scanner workspace>"
+        err = err.__context__
+
+
 def cleanup_workspace(tmp, detail, *, windows=sys.platform == "win32"):
     """Retry only a sharing/lock violation on this scanner test's directory."""
     if not windows:
@@ -42,9 +48,7 @@ def cleanup_workspace(tmp, detail, *, windows=sys.platform == "win32"):
             if delay is None:
                 # tempfile recovery can chain several errors with the same path.
                 for failure in (first, err):
-                    while isinstance(failure, OSError) and failure.filename == tmp.name:
-                        failure.filename = "<scanner workspace>"
-                        failure = failure.__context__
+                    _redact_workspace(failure, tmp)
                 first.add_note(
                     f"{detail} attempts={attempt} elapsed={time.monotonic() - start:.3f}s "
                     f"last_winerror={err.winerror}"
@@ -85,7 +89,19 @@ class Capture(unittest.TestCase):
             self.timer = timer(*args, **kw)
             return self.timer
 
-        with patch.object(subprocess, "Popen", launch), patch.object(threading, "Timer", watch):
+        wait_windows = adapters._wait_windows
+
+        def observe(proc):
+            delay = wait_windows(proc)
+            if delay is not None:
+                print(f"{self.id()} pid={proc.pid} native_wait_ms={delay:.6f}", file=sys.stderr)
+            return delay
+
+        with (
+            patch.object(subprocess, "Popen", launch),
+            patch.object(threading, "Timer", watch),
+            patch.object(adapters, "_wait_windows", observe),
+        ):
             return adapters.capture([sys.executable, "-I", "-S", "-c", code], tmp.name, **kwargs)
 
     def cleanup(self, tmp):
@@ -106,9 +122,11 @@ class Capture(unittest.TestCase):
         )
         if not reaped or not proc.stdout.closed or alive:
             try:
-                self.fail(detail)
-            finally:
                 tmp.cleanup()
+            except OSError as cleanup:
+                _redact_workspace(cleanup, tmp)
+                raise self.failureException(detail) from cleanup
+            self.fail(detail)
         del self.proc, self.timer, proc
         cleanup_workspace(tmp, detail)
 
@@ -124,6 +142,77 @@ class Capture(unittest.TestCase):
         with self.assertRaises(Failure) as raised:
             self.capture("print('x'*200)", limit=32)
         self.assertEqual(raised.exception.code, "OUTPUT_LIMIT")
+
+
+class WindowsCompletion(unittest.TestCase):
+    def setUp(self):
+        self.api = Mock(WAIT_TIMEOUT=258, WAIT_OBJECT_0=0)
+        self.enterContext(patch.object(adapters, "_winapi", self.api))
+        self.wait = self.api.WaitForSingleObject
+        self.proc = Mock(returncode=0, _handle=42)
+
+    def test_signaled(self):
+        self.wait.return_value = 0
+        self.assertIsNone(adapters._wait_windows(self.proc))
+        self.wait.assert_called_once_with(42, 0)
+
+    def test_delayed(self):
+        self.wait.side_effect = [258, 0]
+        with patch.object(time, "perf_counter_ns", side_effect=[0, 3_000_000, 7_000_000]):
+            self.assertEqual(adapters._wait_windows(self.proc), 7)
+        self.assertEqual([c.args for c in self.wait.call_args_list], [(42, 0), (42, 1997)])
+
+    def test_native_failures(self):
+        for states in ([OSError("wait")], [0xFFFFFFFF], [258, 0xFFFFFFFF], [258, 258]):
+            with self.subTest(states=states):
+                self.wait.side_effect = states
+                with self.assertRaises(Failure) as raised:
+                    adapters._wait_windows(self.proc)
+                self.assertEqual(raised.exception.code, "SCANNER_CLEANUP")
+
+    def test_cached_exit_cannot_hide_unsignaled_process(self):
+        self.proc.poll.return_value = self.proc.wait.return_value = 0
+        self.proc.stdout = io.BytesIO(b"done")
+        self.wait.side_effect = [258, 258]
+        with (
+            patch.object(subprocess, "Popen", return_value=self.proc),
+            self.assertRaises(Failure) as raised,
+        ):
+            adapters.capture(["scanner"], ".")
+        self.assertEqual(raised.exception.code, "SCANNER_CLEANUP")
+        self.assertIsInstance(raised.exception.__cause__, TimeoutError)
+        self.assertTrue(self.proc.stdout.closed)
+        self.proc.kill.assert_not_called()
+
+    def test_output_limit_races_natural_exit(self):
+        self.proc.stdout = io.BytesIO(b"x" * 33)
+        self.proc.returncode = None
+        self.proc.poll.return_value = None
+        self.proc.kill.side_effect = lambda: setattr(self.proc, "returncode", 0)
+        self.proc.wait.side_effect = lambda **kw: self.proc.returncode
+        self.wait.side_effect = [258, 0]
+        with (
+            patch.object(subprocess, "Popen", return_value=self.proc) as launch,
+            self.assertRaises(Failure) as raised,
+        ):
+            adapters.capture(["scanner"], ".", limit=32)
+        self.assertEqual(raised.exception.code, "OUTPUT_LIMIT")
+        launch.assert_called_once()
+        self.proc.kill.assert_called_once()
+        self.assertEqual(self.proc.returncode, 0)
+        self.assertEqual(self.wait.call_count, 2)
+
+    def test_secondary_cleanup_preserves_failure(self):
+        workspace = adapters._ScannerWorkspace()
+        self.addCleanup(workspace.cleanup)
+        secondary = PermissionError("locked")
+        with (
+            patch.object(workspace, "cleanup", side_effect=secondary),
+            self.assertRaises(Failure) as raised,
+            workspace,
+        ):
+            raise Failure("SCANNER_CLEANUP")
+        self.assertIs(raised.exception.__cause__, secondary)
 
 
 class WorkspaceCleanup(unittest.TestCase):
@@ -158,6 +247,35 @@ class WorkspaceCleanup(unittest.TestCase):
         self.assertNotIn(self.tmp.name, log.getvalue())
         self.assertEqual(self.cleanup.call_count, 2)
         self.sleep.assert_called_once()
+
+    def test_delayed_exit_then_lock(self):
+        api = Mock(WAIT_TIMEOUT=258, WAIT_OBJECT_0=0)
+        api.WaitForSingleObject.side_effect = [258, 0]
+        proc = Mock(returncode=0, stdout=io.BytesIO(b"x" * 33))
+        proc.poll.return_value = 0
+        with (
+            patch.object(adapters, "_winapi", api),
+            patch.object(subprocess, "Popen", return_value=proc),
+            self.assertRaisesRegex(Failure, "OUTPUT_LIMIT"),
+        ):
+            adapters.capture(["scanner"], self.tmp.name, limit=32)
+        self.assertEqual(api.WaitForSingleObject.call_count, 2)
+        self.cleanup.side_effect = [self.error(32), None]
+        self.sleep.side_effect = lambda delay: self.remove()
+        with patch.object(sys, "stderr", io.StringIO()):
+            cleanup_workspace(self.tmp, "delayed", windows=True)
+        self.assertEqual(self.cleanup.call_count, 2)
+        self.sleep.assert_called_once()
+
+    def test_secondary_cleanup_preserves_lifecycle_assertion(self):
+        case = Capture("test_scanner_output_limit")
+        case.proc = Mock(returncode=None)
+        case.timer = Mock()
+        self.cleanup.side_effect = self.error(32)
+        with self.assertRaisesRegex(AssertionError, "reaped=False") as raised:
+            case.cleanup(self.tmp)
+        self.assertIsInstance(raised.exception.__cause__, PermissionError)
+        self.sleep.assert_not_called()
 
     def test_persistent_lock(self):
         errors = [self.error(32) for _ in range(6)]
@@ -277,6 +395,7 @@ class Contracts(Workspace):
         for fault in ("overflow", "expired", "read", "start", "reap"):
             with (
                 self.subTest(fault=fault),
+                patch.object(adapters, "_wait_windows"),
                 patch.object(adapters.subprocess, "Popen") as launch,
                 patch.object(adapters.threading, "Timer") as watchdog,
             ):

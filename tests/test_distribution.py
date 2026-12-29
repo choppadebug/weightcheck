@@ -76,7 +76,7 @@ class Distribution(unittest.TestCase):
         )
         self.assertEqual(
             hashlib.sha256(inventory.encode()).hexdigest(),
-            "70bf2c7d94e90ae8d392bfbb713a2171b0a0c0dd62b24f1fa320cb19ce543b95",
+            "a09a1aa68da777abde1f6e63f89580ad1197c43eb5d0ff70807a340fc7b2f620",
         )
 
     def test_stale_instructions_with_matching_checksum(self):

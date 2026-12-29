@@ -5,15 +5,40 @@ import re
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from . import trust
 from .common import MIB, SCANNERS, Failure, finding, require, strict_json
 
+if os.name == "nt":
+    import _winapi
+else:
+    _winapi = None
+
 BOOT = (
     "import sys,runpy;sys.path.append(sys.argv.pop(1));"
     "runpy.run_module(sys.argv.pop(1),run_name='__main__',alter_sys=True)"
 )
+
+
+def _wait_windows(proc):
+    """Return delayed wait time in ms, or None for an already signaled process."""
+    # kill() racing natural exit can cache a code that bypasses Popen.wait().
+    start = time.perf_counter_ns()
+    try:
+        state = _winapi.WaitForSingleObject(proc._handle, 0)
+        if state == _winapi.WAIT_OBJECT_0:
+            return None
+        require(state == _winapi.WAIT_TIMEOUT, "SCANNER_CLEANUP")
+        remaining = max(0, (start + 2_000_000_000 - time.perf_counter_ns()) // 1_000_000)
+        state = _winapi.WaitForSingleObject(proc._handle, remaining)
+    except OSError as err:
+        raise Failure("SCANNER_CLEANUP") from err
+    if state == _winapi.WAIT_TIMEOUT:
+        raise Failure("SCANNER_CLEANUP") from TimeoutError("Windows process still unsignaled")
+    require(state == _winapi.WAIT_OBJECT_0, "SCANNER_CLEANUP")
+    return (time.perf_counter_ns() - start) / 1_000_000
 
 
 def capture(argv, cwd, timeout=300, limit=2 * MIB, execution=None):
@@ -70,6 +95,8 @@ def capture(argv, cwd, timeout=300, limit=2 * MIB, execution=None):
                     except subprocess.TimeoutExpired as err:
                         raise Failure("SCANNER_CLEANUP") from err
             require(not timer.is_alive(), "SCANNER_CLEANUP")
+            if _winapi is not None:
+                _wait_windows(proc)
 
     if execution is not None:
         execution.update(
@@ -160,10 +187,21 @@ def canary(code, out, path, sha):
 PARSERS = {"guard": guard, "radar": radar, "canary": canary}
 
 
+class _ScannerWorkspace(tempfile.TemporaryDirectory):
+    def __exit__(self, exc_type, exc, tb):
+        # Keep a scanner failure primary if the workspace is still locked.
+        try:
+            return super().__exit__(exc_type, exc, tb)
+        except OSError as cleanup:
+            if exc is not None:
+                raise exc from cleanup
+            raise
+
+
 def invoke(name, rec, path, sha, execution):
     state = trust.status(name, rec)
     require(state == "verified", "TRUST_" + state.upper(), "INCOMPLETE")
-    with tempfile.TemporaryDirectory(dir=trust.initialize()) as tmp:
+    with _ScannerWorkspace(dir=trust.initialize()) as tmp:
         args = [rec["python"], "-I", "-S", "-B", "-X", "utf8", "-X", "pycache_prefix=" + tmp]
         if name == "guard":
             args += [rec["source"], "--quiet", str(path)]
