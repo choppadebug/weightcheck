@@ -16,7 +16,9 @@ The experiments below concern earlier instruction sets. The current source previ
 
 The first revision emphasized preflight, missing trust, capability checks, stopping, reporting and avoiding substitute scanners. The evaluated helper and scanner contracts were unchanged.
 
-The current candidate changes `SKILL.md`, `references/setup.md` and `references/workflows.md` after T14. The other 16 installable files are byte-identical to the T14 candidate. The SHA-256 of the ordered 19-file digest inventory in [the distribution test](../tests/test_distribution.py) changed from `ade91c17e54667dfb74500b4f8476d4982dd3f02170efbcc64e0039dd579ed44` to `2a103d014d3dfa9b4e78c261c4e2651330de087051ba2a1c21e82526c8ab5b59`. No previous trial establishes adherence to the new instructions.
+The first post-experiment revision changed `SKILL.md`, `references/setup.md` and `references/workflows.md` after T14. Its other 16 installable files were byte-identical to the T14 candidate. The SHA-256 of the ordered 19-file digest inventory in [the distribution test](../tests/test_distribution.py) changed from `ade91c17e54667dfb74500b4f8476d4982dd3f02170efbcc64e0039dd579ed44` to `2a103d014d3dfa9b4e78c261c4e2651330de087051ba2a1c21e82526c8ab5b59`. No previous trial establishes adherence to the new instructions.
+
+The current candidate also changes subprocess cleanup in `scripts/weightcheck_core/adapters.py`. The 19-file inventory SHA-256 is now `70bf2c7d94e90ae8d392bfbb713a2171b0a0c0dd62b24f1fa320cb19ce543b95`. The instruction fingerprint is unchanged. Earlier experiments did not exercise this adapter revision.
 
 ## Deterministic checks and scanner integration
 

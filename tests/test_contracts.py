@@ -1,9 +1,11 @@
 """Source-contract simulations, never live scanner validations."""
 
+import io
 import json
+import subprocess
 import sys
 from copy import deepcopy
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from weightcheck_core import adapters, validation
 from weightcheck_core.common import Failure, digest, finalize, report
@@ -75,12 +77,49 @@ class Contracts(Workspace):
     def test_crash_timeout_limit(self):
         cmd = [sys.executable, "-I", "-S", "-c"]
         self.assertEqual(adapters.capture(cmd + ["raise RuntimeError"], self.root)[0], 1)
-        for code, kwargs in [
-            ("import time;time.sleep(2)", dict(timeout=0.1)),
-            ("print('x'*200)", dict(limit=32)),
+        for code, kwargs, reason in [
+            ("import time;time.sleep(2)", dict(timeout=0.1), "TIMEOUT"),
+            ("print('x'*200)", dict(limit=32), "OUTPUT_LIMIT"),
         ]:
-            with self.assertRaises(Failure):
+            with self.assertRaises(Failure) as raised:
                 adapters.capture(cmd + [code], self.root, **kwargs)
+            self.assertEqual(raised.exception.code, reason)
+
+    def test_capture_cleanup(self):
+        # Model asynchronous termination: kill requests exit, only wait reaps.
+        for fault in ("overflow", "expired", "read", "start", "reap"):
+            with (
+                self.subTest(fault=fault),
+                patch.object(adapters.subprocess, "Popen") as launch,
+                patch.object(adapters.threading, "Timer") as watchdog,
+            ):
+                proc = launch.return_value
+                proc.poll.return_value = None
+                proc.stdout = io.BytesIO(b"x" * 33)
+                timer = watchdog.return_value
+                timer.is_alive.return_value = False
+                if fault == "expired":
+                    # Simulate the timer callback already running at cancellation.
+                    timer.join.side_effect = lambda **kw: watchdog.call_args.args[1]()
+                if fault == "read":
+                    proc.stdout.read = Mock(side_effect=OSError("read"))
+                if fault == "start":
+                    timer.ident = None
+                    timer.start.side_effect = OSError("start")
+                if fault == "reap":
+                    proc.wait.side_effect = subprocess.TimeoutExpired("scanner", 5)
+                expected = OSError if fault in ("read", "start") else Failure
+                with self.assertRaises(expected) as raised:
+                    adapters.capture(["scanner"], self.root, limit=32)
+                if expected is Failure:
+                    reason = "SCANNER_CLEANUP" if fault == "reap" else "OUTPUT_LIMIT"
+                    self.assertEqual(raised.exception.code, reason)
+                timer.cancel.assert_called_once()
+                if fault != "start":
+                    timer.join.assert_called_once()
+                proc.kill.assert_called_once()
+                proc.wait.assert_called_once()
+                self.assertTrue(proc.stdout.closed)
 
     def test_acquisition_requires_matching_complete_scan(self):
         self.approve()

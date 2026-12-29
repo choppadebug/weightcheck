@@ -29,7 +29,14 @@ def capture(argv, cwd, timeout=300, limit=2 * MIB, execution=None):
     )
     if execution is not None:
         execution["execution"] = "launch_failed"
-    with subprocess.Popen(
+    expired = threading.Event()
+
+    def stop():
+        expired.set()
+        proc.kill()
+
+    timer = threading.Timer(timeout, stop)
+    proc = subprocess.Popen(
         argv,
         cwd=cwd,
         env=env,
@@ -37,33 +44,39 @@ def capture(argv, cwd, timeout=300, limit=2 * MIB, execution=None):
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         shell=False,
-    ) as proc:
-        if execution is not None:
-            execution["execution"] = "launched"
+    )
 
-        def stop():
-            expired.set()
-            proc.kill()
-
-        expired = threading.Event()
-        timer = threading.Timer(timeout, stop)
-        timer.start()
+    with proc.stdout:
         try:
-            output = proc.stdout.read(limit + 1)
-            if len(output) > limit:
-                proc.kill()
-                raise Failure("OUTPUT_LIMIT")
-            status = proc.wait()
             if execution is not None:
-                execution.update(
-                    execution="timeout" if expired.is_set() else "completed", process_exit=status
-                )
-            require(not expired.is_set(), "TIMEOUT")
-            return status, output.decode("utf8").replace("\r\n", "\n")
+                execution["execution"] = "launched"
+            timer.start()
+            output = proc.stdout.read(limit + 1)
+            require(len(output) <= limit, "OUTPUT_LIMIT")
+            status = proc.wait()
         finally:
             timer.cancel()
+            if timer.ident is not None:
+                timer.join(timeout=5)
+            # A second Windows kill can cache an exit code before the process
+            # is signaled, making wait() return while the cwd is still locked.
             if proc.poll() is None:
-                proc.kill()
+                try:
+                    if not expired.is_set() and not timer.is_alive():
+                        proc.kill()
+                finally:
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired as err:
+                        raise Failure("SCANNER_CLEANUP") from err
+            require(not timer.is_alive(), "SCANNER_CLEANUP")
+
+    if execution is not None:
+        execution.update(
+            execution="timeout" if expired.is_set() else "completed", process_exit=status
+        )
+    require(not expired.is_set(), "TIMEOUT")
+    return status, output.decode("utf8").replace("\r\n", "\n")
 
 
 def guard(code, out, path, sha):
