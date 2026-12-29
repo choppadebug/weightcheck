@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.zip binary
+
+# Preserve the evaluated skill byte for byte, including mixed final line endings.
+skills/weightcheck/** -text !eol

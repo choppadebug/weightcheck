@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="288" viewBox="0 0 1200 288" role="img" aria-label="WeightCheck">
+  <rect width="1200" height="288" rx="22" fill="#111827"/><g stroke="#10B981" stroke-opacity=".38" stroke-width="2" fill="none"><path d="M750 0l272 144-272 144" /><path d="M791 0l272 144-272 144" /><path d="M832 0l272 144-272 144" /><path d="M873 0l272 144-272 144" /><path d="M914 0l272 144-272 144" /><path d="M955 0l272 144-272 144" /><path d="M996 0l272 144-272 144" /></g>
+  <g transform="translate(76 55) scale(1.38)"><path fill="#10B981" d="M64 6 117 34 64 62 11 34Z"/>
+  <path fill="#047857" d="M8 41 60 69V123L8 95Z"/>
+  <path fill="#065F46" d="M68 69 120 41V95L68 123Z"/>
+  <path fill="none" stroke="#F8FAFC" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" d="M34 73 57 94 98 51"/><g transform="translate(8 -23)"><text x="154" y="86" fill="#F8FAFC" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="66" letter-spacing="-2">WeightCheck</text></g>
+  <text x="166" y="102" font-family="Segoe UI,Arial,sans-serif" font-size="26" fill="#6EE7B7">Verify before you load.</text></g>
+</svg>

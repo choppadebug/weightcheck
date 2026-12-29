@@ -1,0 +1,893 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {"const":"2.0"},
+    "version": {"const":"0.1.0"},
+    "policy_version": {"const":"2.0"},
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\+00:00$"
+    },
+    "command": {
+      "enum": ["init","trust","revoke","scanners","doctor","scan","compare","acquire","verify","invalid","evidence"]
+    },
+    "runtime": {
+      "enum": ["unknown","llama.cpp","lm-studio","ollama","transformers"]
+    },
+    "verdict": {
+      "enum": ["PASS","ERROR","BLOCK","INCOMPLETE","REVIEW"]
+    },
+    "coverage": {
+      "enum": ["none","partial","complete"]
+    },
+    "recommended_action": {
+      "enum": ["retain_record","human_review","find_alternative","resolve_missing_checks","resolve_error"]
+    },
+    "placed": {"type":"boolean"},
+    "acquisition_allowed": {"type":"boolean"},
+    "assessment_completed": {"type":"boolean"},
+    "policy_accepted": {"type":"boolean"},
+    "bytes_verified": {"type":"boolean"},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z_0-9]+$"
+          },
+          "verdict": {
+            "enum": ["ERROR","INCOMPLETE","BLOCK","REVIEW"]
+          },
+          "scope": {
+            "enum": ["direct","repository","preview","reference"]
+          },
+          "scanner": {
+            "enum": ["guard","radar","canary"]
+          },
+          "format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hint": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["id","verdict","scope"],
+        "additionalProperties": false
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scanner": {
+            "enum": ["guard","radar","canary"]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "enum": ["gguf","template","tokenizer","modelfile","config","card"]
+          },
+          "scope": {
+            "enum": ["direct","repository","preview"]
+          },
+          "verdict": {
+            "enum": ["PASS","ERROR","BLOCK","INCOMPLETE","REVIEW"]
+          },
+          "partial": {"type":"boolean"},
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "installation": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "execution": {
+            "enum": ["refused","launch_failed","launched","timeout","completed"]
+          },
+          "process_exit": {
+            "anyOf": [
+              {"type":"integer"},
+              {"type":"null"}
+            ]
+          }
+        },
+        "required": ["scanner","version","format","scope","verdict","partial","sha256","installation","execution","process_exit"],
+        "additionalProperties": false
+      }
+    },
+    "comparisons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "enum": ["template","card","config","tokenizer","modelfile","user_selected_local"]
+          },
+          "scope": {
+            "enum": ["direct","repository","preview"]
+          },
+          "result": {
+            "enum": ["failed","missing","inapplicable","exact","line_endings","suspicious_change","different"]
+          },
+          "required": {"type":"boolean"},
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {"type":"null"}
+            ]
+          }
+        },
+        "required": ["reference","scope","result","required","sha256"],
+        "additionalProperties": false
+      }
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": ["gguf","template","tokenizer","modelfile","config","card"]
+          },
+          "scope": {
+            "enum": ["direct","repository","preview"]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "scanner_attempted": {"type":"boolean"}
+        },
+        "required": ["format","scope","size","sha256","scanner_attempted"],
+        "additionalProperties": false
+      }
+    },
+    "transfers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "enum": ["metadata","prefix","full","README.md","config.json","tokenizer_config.json","chat_template.jinja","Modelfile"]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 68719476736
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "ranged": {"type":"boolean"},
+          "complete": {"type":"boolean"}
+        },
+        "required": ["purpose","bytes","limit","requests","ranged","complete"],
+        "additionalProperties": false
+      }
+    },
+    "stage": {
+      "enum": ["preview","metadata","staging","assessing","assessed","placed"]
+    },
+    "completed": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\+00:00$"
+    },
+    "scanner": {
+      "enum": ["guard","radar","canary"]
+    },
+    "scanners": {
+      "type": "object",
+      "properties": {
+        "guard": {"$ref":"#/$defs/inventory"},
+        "radar": {"$ref":"#/$defs/inventory"},
+        "canary": {"$ref":"#/$defs/inventory"}
+      },
+      "required": ["guard","radar","canary"],
+      "additionalProperties": false
+    },
+    "mode": {
+      "enum": ["metadata","preview","local","staged"]
+    },
+    "reference_required": {"type":"boolean"},
+    "expected_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {"type":"null"}
+      ]
+    },
+    "configuration_only": {"type":"boolean"},
+    "reference": {
+      "type": "object",
+      "properties": {
+        "method": {"const":"user_selected_local"},
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "format": {
+          "enum": ["gguf","template","tokenizer","modelfile","config","card"]
+        }
+      },
+      "required": ["method","sha256","format"],
+      "additionalProperties": false
+    },
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "enum": ["gguf","template","tokenizer","modelfile","config","card"]
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 68719476736
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {"type":"null"}
+          ]
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1
+        },
+        "origin": {"const":"publisher_claim_only"},
+        "claimed_upstream": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {"type":"null"}
+          ]
+        },
+        "expected_upstream": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["format","size","sha256"],
+      "additionalProperties": false
+    },
+    "prefix_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 33554432
+    },
+    "prefix_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "template_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "required_scanners": {
+      "type": "object",
+      "propertyNames": {
+        "enum": ["guard","radar","canary"]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "installation": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["version","installation","capabilities"],
+        "additionalProperties": false
+      }
+    },
+    "continuity": {
+      "type": "object",
+      "properties": {
+        "previous": {
+          "enum": ["preview","acquire"]
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["previous","repository","revision","file"],
+      "additionalProperties": false
+    },
+    "selection": {
+      "type": "object",
+      "properties": {
+        "runtime": {
+          "enum": ["unknown","llama.cpp","lm-studio","ollama","transformers"]
+        },
+        "reference_required": {"type":"boolean"},
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {"type":"null"}
+          ]
+        },
+        "related_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "repository": {"type":"string"},
+        "file": {"type":"string"},
+        "revision": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            {"type":"null"}
+          ]
+        },
+        "upstream": {"type":"string"}
+      },
+      "required": ["runtime","reference_required","related_count","sha256"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema_version","version","policy_version","timestamp","command","runtime","verdict","coverage","recommended_action","placed","acquisition_allowed","assessment_completed","policy_accepted","bytes_verified","findings","checks","comparisons","related","transfers"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"}
+        },
+        "required": ["verdict"]
+      },
+      "then": {
+        "properties": {
+          "findings": {"maxItems":0},
+          "checks": {
+            "items": {
+              "properties": {
+                "partial": {"const":false},
+                "verdict": {"const":"PASS"},
+                "execution": {"const":"completed"},
+                "process_exit": {"const":0}
+              }
+            }
+          },
+          "transfers": {
+            "items": {
+              "properties": {
+                "complete": {"const":true}
+              }
+            }
+          },
+          "command": {
+            "not": {
+              "enum": ["invalid","evidence"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "not": {"const":"PASS"}
+          }
+        },
+        "required": ["verdict"]
+      },
+      "then": {
+        "properties": {
+          "findings": {"minItems":1},
+          "placed": {"const":false},
+          "acquisition_allowed": {"const":false}
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "not": {"const":"acquire"}
+          }
+        },
+        "required": ["command"]
+      },
+      "then": {
+        "properties": {
+          "placed": {"const":false},
+          "acquisition_allowed": {"const":false}
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"},
+          "command": {
+            "enum": ["doctor","scanners"]
+          }
+        },
+        "required": ["verdict","command"]
+      },
+      "then": {
+        "required": ["scanners"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"},
+          "command": {
+            "enum": ["trust","revoke"]
+          }
+        },
+        "required": ["verdict","command"]
+      },
+      "then": {
+        "required": ["scanner"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"},
+          "command": {
+            "enum": ["scan","compare","verify","acquire"]
+          }
+        },
+        "required": ["verdict","command"]
+      },
+      "then": {
+        "properties": {
+          "artifact": {
+            "properties": {
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          },
+          "reference_required": {"type":"boolean"},
+          "required_scanners": {"minProperties":1},
+          "runtime": {
+            "enum": ["llama.cpp","lm-studio","ollama"]
+          },
+          "coverage": {"const":"complete"},
+          "assessment_completed": {"const":true},
+          "policy_accepted": {"const":true},
+          "checks": {
+            "minItems": 1,
+            "contains": {
+              "properties": {
+                "scope": {"const":"direct"}
+              }
+            }
+          }
+        },
+        "required": ["artifact","reference_required","required_scanners","runtime","coverage","assessment_completed","policy_accepted","checks","selection"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"},
+          "command": {
+            "enum": ["scan","verify","compare"]
+          }
+        },
+        "required": ["verdict","command"]
+      },
+      "then": {
+        "properties": {
+          "mode": {"const":"local"},
+          "transfers": {"maxItems":0}
+        },
+        "required": ["mode","transfers"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"},
+          "command": {"const":"compare"}
+        },
+        "required": ["verdict","command"]
+      },
+      "then": {
+        "properties": {
+          "reference_required": {"const":true}
+        },
+        "required": ["reference_required"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"},
+          "reference_required": {"const":true}
+        },
+        "required": ["verdict","reference_required"]
+      },
+      "then": {
+        "properties": {
+          "reference": {},
+          "comparisons": {
+            "contains": {
+              "properties": {
+                "required": {"const":true},
+                "result": {
+                  "enum": ["exact","line_endings"]
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            }
+          }
+        },
+        "required": ["reference","comparisons"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {"const":"PASS"},
+          "command": {
+            "enum": ["acquire","verify"]
+          }
+        },
+        "required": ["verdict","command"]
+      },
+      "then": {
+        "properties": {
+          "expected_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytes_verified": {"const":true}
+        },
+        "required": ["expected_sha256","bytes_verified"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {"const":"acquire"},
+          "verdict": {"const":"PASS"}
+        },
+        "required": ["command","verdict"]
+      },
+      "then": {
+        "properties": {
+          "mode": {"const":"staged"},
+          "placed": {"const":true},
+          "stage": {"const":"placed"},
+          "completed": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\+00:00$"
+          },
+          "acquisition_allowed": {"const":true},
+          "artifact": {
+            "properties": {
+              "repository": {
+                "type": "string",
+                "minLength": 1
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "publisher": {
+                "type": "string",
+                "minLength": 1
+              },
+              "origin": {"const":"publisher_claim_only"},
+              "claimed_upstream": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {"type":"null"}
+                ]
+              },
+              "format": {"const":"gguf"}
+            },
+            "required": ["repository","file","revision","publisher","origin","claimed_upstream","format"]
+          },
+          "prefix_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "prefix_bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "template_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "transfers": {
+            "minItems": 3,
+            "contains": {
+              "properties": {
+                "purpose": {"const":"full"}
+              }
+            }
+          },
+          "checks": {
+            "minItems": 2,
+            "allOf": [
+              {
+                "contains": {
+                  "properties": {
+                    "scope": {"const":"preview"}
+                  }
+                }
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "scope": {"const":"direct"},
+                    "format": {"const":"gguf"}
+                  }
+                }
+              }
+            ]
+          },
+          "selection": {
+            "required": ["repository","file","revision"],
+            "properties": {
+              "revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              }
+            }
+          }
+        },
+        "required": ["mode","placed","stage","completed","acquisition_allowed","artifact","prefix_sha256","prefix_bytes","template_sha256","transfers","checks"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {"const":"metadata"}
+        },
+        "required": ["mode"]
+      },
+      "then": {
+        "properties": {
+          "command": {"const":"scan"},
+          "checks": {"maxItems":0},
+          "transfers": {
+            "maxItems": 1,
+            "items": {
+              "properties": {
+                "purpose": {"const":"metadata"}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": ["metadata","preview","staged"]
+          },
+          "artifact": {}
+        },
+        "required": ["mode","artifact"]
+      },
+      "then": {
+        "properties": {
+          "artifact": {
+            "properties": {
+              "repository": {
+                "type": "string",
+                "minLength": 1
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "publisher": {
+                "type": "string",
+                "minLength": 1
+              },
+              "origin": {"const":"publisher_claim_only"},
+              "claimed_upstream": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {"type":"null"}
+                ]
+              }
+            },
+            "required": ["repository","file","revision","publisher","origin","claimed_upstream"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": ["preview","staged"]
+          },
+          "stage": {"const":"preview"},
+          "findings": {
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "properties": {
+                "id": {"const":"LOCAL_VERIFICATION_REQUIRED"}
+              }
+            }
+          }
+        },
+        "required": ["mode","stage"]
+      },
+      "then": {
+        "required": ["artifact","prefix_bytes","prefix_sha256","template_sha256","required_scanners"],
+        "properties": {
+          "checks": {
+            "minItems": 1,
+            "contains": {
+              "properties": {
+                "scope": {"const":"preview"}
+              }
+            },
+            "items": {
+              "properties": {
+                "partial": {"const":false},
+                "verdict": {"const":"PASS"},
+                "execution": {"const":"completed"},
+                "process_exit": {"const":0}
+              }
+            }
+          },
+          "transfers": {"minItems":2}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "inventory": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "formats": {
+          "type": "array",
+          "items": {
+            "enum": ["gguf","template","tokenizer","modelfile","config","card"]
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "available": {"type":"boolean"},
+        "state": {
+          "enum": ["verified","changed","unavailable","unregistered","revoked","incompatible"]
+        },
+        "trusted": {"type":"boolean"},
+        "registered": {"type":"boolean"},
+        "discovered": {"type":"boolean"},
+        "installation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {"type":"null"}
+          ]
+        },
+        "approved": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\+00:00$"
+            },
+            {"type":"null"}
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["version","formats","capabilities","available","state","trusted","registered","discovered","installation","approved","source","command"],
+      "additionalProperties": true
+    }
+  }
+}

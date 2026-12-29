@@ -1,0 +1,224 @@
+"""Fixed scanner contracts. No scanner strings cross the report boundary."""
+
+import os
+import re
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+
+from . import trust
+from .common import MIB, SCANNERS, Failure, finding, require, strict_json
+
+BOOT = (
+    "import sys,runpy;sys.path.append(sys.argv.pop(1));"
+    "runpy.run_module(sys.argv.pop(1),run_name='__main__',alter_sys=True)"
+)
+
+
+def capture(argv, cwd, timeout=300, limit=2 * MIB, execution=None):
+    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ}
+    env.update(
+        HOME=str(cwd),
+        USERPROFILE=str(cwd),
+        TEMP=str(cwd),
+        TMP=str(cwd),
+        TMPDIR=str(cwd),
+        OPENBLAS_NUM_THREADS="1",
+        OMP_NUM_THREADS="1",
+    )
+    if execution is not None:
+        execution["execution"] = "launch_failed"
+    with subprocess.Popen(
+        argv,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        shell=False,
+    ) as proc:
+        if execution is not None:
+            execution["execution"] = "launched"
+
+        def stop():
+            expired.set()
+            proc.kill()
+
+        expired = threading.Event()
+        timer = threading.Timer(timeout, stop)
+        timer.start()
+        try:
+            output = proc.stdout.read(limit + 1)
+            if len(output) > limit:
+                proc.kill()
+                raise Failure("OUTPUT_LIMIT")
+            status = proc.wait()
+            if execution is not None:
+                execution.update(
+                    execution="timeout" if expired.is_set() else "completed", process_exit=status
+                )
+            require(not expired.is_set(), "TIMEOUT")
+            return status, output.decode("utf8").replace("\r\n", "\n")
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                proc.kill()
+
+
+def guard(code, out, path, sha):
+    m = re.fullmatch(
+        r"\[(CLEAN|SUSPECT|DANGER)\] "
+        + re.escape(str(path))
+        + r"\n\n=== Summary: 1 file\(s\), (\d+) HIGH alert\(s\), (\d+) MED, 0 error\(s\) ===\nVerdict: \1\n",
+        out,
+    )
+    require(m)
+    expected = 2 if int(m[2]) else 1 if int(m[3]) else 0
+    require(code == expected and m[1] == ("CLEAN", "SUSPECT", "DANGER")[code])
+    return ("PASS", "REVIEW", "BLOCK")[code], False
+
+
+def radar(code, out, path, sha):
+    data = strict_json(out)
+    require(
+        data["tool"] == "gguf-radar"
+        and data["version"] == SCANNERS["radar"]["version"]
+        and data["authenticated"] is False
+        and data["targets_scanned"] == 1
+    )
+    (target,) = data["results"]
+    (file,) = target["files"]
+    require(
+        target["target"] == file["target"] == str(path)
+        and file["source_type"] == ("local" if path.suffix.lower() == ".gguf" else "local_template")
+    )
+    tag = target["verdict"]
+    expected, decision = {
+        "CLEAN": (0, "PASS"),
+        "MALICIOUS": (2, "BLOCK"),
+        "SUSPICIOUS": (2, "REVIEW"),
+        "INCOMPLETE": (3, "INCOMPLETE"),
+        "ERROR": (1, "ERROR"),
+    }[tag]
+    require(code == expected and file["verdict"] == tag)
+    partial = (
+        target["files_not_scanned"] != []
+        or file["not_checked"] != []
+        or target["error"] is not None
+        or file["error"] is not None
+        or file["file_size"] != path.stat().st_size
+    )
+    if decision == "PASS" and partial:
+        decision = "INCOMPLETE"
+    return decision, partial
+
+
+def canary(code, out, path, sha):
+    data = strict_json(out)
+    require(
+        data["tool_version"] == SCANNERS["canary"]["version"]
+        and data["sha256"] == sha
+        and data["file"] == str(path)
+        and isinstance(data["findings"], list)
+    )
+    counts = dict(fail=0, warn=0, info=0, suppressed=0)
+    for f in data["findings"]:
+        require(f["suppressed"] is False and f["severity"] in ("FAIL", "WARN", "INFO"))
+        counts[f["severity"].lower()] += 1
+    require(
+        counts == data["summary"] and code == (2 if counts["fail"] else 1 if counts["warn"] else 0)
+    )
+    surfaces = {s["id"]: s["state"] for s in data["coverage"]}
+    require(
+        len(surfaces) == len(data["coverage"])
+        and all(
+            v in ("examined", "absent", "skipped", "partial", "unparseable")
+            for v in surfaces.values()
+        )
+    )
+    partial = any(
+        surfaces.get(k) != "examined"
+        for k in ("metadata", "tokenizer", "chat_templates", "structure")
+    ) or any(v in ("partial", "unparseable") for v in surfaces.values())
+    return ("INCOMPLETE" if partial else "PASS", "REVIEW", "BLOCK")[code], partial
+
+
+PARSERS = {"guard": guard, "radar": radar, "canary": canary}
+
+
+def invoke(name, rec, path, sha, execution):
+    state = trust.status(name, rec)
+    require(state == "verified", "TRUST_" + state.upper(), "INCOMPLETE")
+    with tempfile.TemporaryDirectory(dir=trust.initialize()) as tmp:
+        args = [rec["python"], "-I", "-S", "-B", "-X", "utf8", "-X", "pycache_prefix=" + tmp]
+        if name == "guard":
+            args += [rec["source"], "--quiet", str(path)]
+        else:
+            args += [
+                "-c",
+                BOOT,
+                rec["source"],
+                SCANNERS[name]["module"],
+                "scan",
+                str(path),
+                "--json",
+            ]
+            args += (
+                ["-", "--no-token", "--workers", "1"] if name == "radar" else ["--fail-on", "warn"]
+            )
+        code, output = capture(args, tmp, execution=execution)
+        return PARSERS[name](code, output, path, sha)
+
+
+def check(r, path: Path, kind, scope, sha, only=None, optional=False):
+    records = trust.read()
+    names = [
+        n
+        for n, s in SCANNERS.items()
+        if kind in s["formats"]
+        and (only is None or n in only)
+        and n in records
+        and records[n].get("enabled") is True
+    ]
+    if not names and not optional:
+        finding(r, "MISSING_SCANNER", "INCOMPLETE", scope, format=kind)
+    for name in names:
+        rec = records[name]
+        execution = dict(execution="refused", process_exit=None)
+        try:
+            verdict, partial = invoke(name, rec, path, sha, execution)
+            reason = name.upper() + "_" + verdict
+        except Failure as err:
+            verdict, partial, reason = err.verdict, True, err.code
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+            OSError,
+            RecursionError,
+            AttributeError,
+            OverflowError,
+        ):
+            verdict, partial, reason = "ERROR", True, "SCANNER_CONTRACT"
+        if execution["execution"] == "launch_failed":
+            reason = "SCANNER_LAUNCH_FAILED"
+        partial = partial or verdict in ("ERROR", "INCOMPLETE")
+        r["checks"].append(
+            dict(
+                scanner=name,
+                version=SCANNERS[name]["version"],
+                format=kind,
+                scope=scope,
+                verdict=verdict,
+                partial=partial,
+                sha256=sha,
+                installation=rec["fingerprint"],
+                **execution,
+            )
+        )
+        if verdict != "PASS":
+            finding(r, reason, verdict, scope, scanner=name, format=kind)
+        if partial and verdict in ("BLOCK", "REVIEW"):
+            finding(r, "SCANNER_PARTIAL", "INCOMPLETE", scope, scanner=name)

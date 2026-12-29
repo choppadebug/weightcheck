@@ -1,0 +1,48 @@
+{
+  "guard": {
+    "version": "0.1.0",
+    "command": "gguf_guard.py",
+    "sha256": "75215a75fa8639b55d9d16bce9f47a5e1dc4ddd0a90a5555fd8964612569595a",
+    "formats": [
+      "gguf",
+      "modelfile",
+      "tokenizer",
+      "template",
+      "card",
+      "config"
+    ],
+    "capabilities": [
+      "header_strings",
+      "text_rules"
+    ],
+    "source": "https://github.com/frenchchoco/gguf-guard/tree/168f10bf03637c70d4b0ad3dc864774cf40c73b2"
+  },
+  "radar": {
+    "version": "0.2.8",
+    "command": "gguf-radar",
+    "module": "gguf_radar",
+    "formats": [
+      "gguf",
+      "template",
+      "tokenizer"
+    ],
+    "capabilities": [
+      "gguf_forensics",
+      "template_analysis"
+    ],
+    "source": "https://github.com/Root0ne/gguf-radar/tree/d2d693c45bf75d67695f13f76d04e2684a5b22f8"
+  },
+  "canary": {
+    "version": "0.3.1",
+    "command": "canary",
+    "module": "c4nary",
+    "formats": [
+      "gguf"
+    ],
+    "capabilities": [
+      "template_analysis",
+      "metadata_rules"
+    ],
+    "source": "https://github.com/paraxaQQ/canary/tree/v0.3.1"
+  }
+}

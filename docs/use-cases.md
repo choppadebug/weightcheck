@@ -1,0 +1,11 @@
+# Worked decisions
+
+Use [these commands and constraints](../skills/weightcheck/references/workflows.md). All cases below are hypothetical.
+
+1. **Preview.** A user asks for Q4_K_M under a memory limit. Check architecture, actual quantization, expected origin and license independently. Pick one exact file from the authorized listing. Use `--metadata-only` for inventory consent and stop. With independent content consent, inspect the returned commit, digest and prefix under the [preview budget](limitations.md). If missing local verification is the only finding, explain the required staging download and use existing acquisition permission or obtain it.
+2. **Compare.** The user provides an original tokenizer_config.json from an independently checked release. Record its origin and compare with the GGUF using `--base`. Add the candidate's chat_template.jinja and Modelfile with `--related`. A change in the tool markers merits review even if the agent suspects a conversion artifact. Exact content alone cannot identify the author.
+3. **Runtime.** A SYSTEM directive in a Modelfile is a direct finding when importing it. With llama.cpp using the GGUF alone it is repository hygiene. The finding still stops placement. If the deployment changes template source, reassess it separately. Never silently remove a finding.
+4. **Acquire.** Supply `--preview-report` and reuse the preview pins and comparison arguments with an existing user-only destination. A moved default branch is irrelevant to the pinned request. A mismatched digest blocks installation. On success retain the receipt and verify with `--receipt`, `--preview-report`, the same base, digest and runtime before pointing the client at that path.
+5. **Replace.** Consider at most three candidates matching family, parameter count, architecture, intended function, quantization, device constraints, license and runtime. Reuse exactly the same policy for each. Present origin evidence, coverage and unresolved concerns, including why the first candidate failed. Stop without substituting if none qualify.
+
+The [offline walkthrough](../examples/demo.py) exercises the refusal and replacement paths with a synthetic transport and a labeled test double.

@@ -1,0 +1,28 @@
+{
+  "version": "2.0",
+  "runtime_targets": {
+    "llama.cpp": [
+      "gguf"
+    ],
+    "ollama": [
+      "gguf",
+      "modelfile"
+    ],
+    "lm-studio": [
+      "gguf"
+    ],
+    "transformers": [
+      "config",
+      "tokenizer",
+      "template"
+    ],
+    "unknown": []
+  },
+  "exit": {
+    "PASS": 0,
+    "REVIEW": 1,
+    "INCOMPLETE": 2,
+    "ERROR": 3,
+    "BLOCK": 4
+  }
+}

@@ -1,0 +1,14 @@
+[project]
+name = "weightcheck"
+version = "0.1.0"
+description = "Runtime-aware, pre-load model inspection for coding agents"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "UP"]
