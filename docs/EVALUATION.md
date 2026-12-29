@@ -1,6 +1,6 @@
 # Preliminary evaluation
 
-The experiments below concern earlier instruction sets. The current source preview has not undergone those behavioral trials. It asks three separate questions. Can the helper enforce its policy on known inputs? Can the supported scanner versions complete the selected contracts? Does an agent follow the skill and communicate the evidence accurately? None of these questions measures malware detection rates.
+This evaluation covers historical experiments and the [RC1 treatment-only regression](#rc1-treatment-only-behavioral-regression). It asks three separate questions. Can the helper enforce its policy on known inputs? Can the supported scanner versions complete the selected contracts? Does an agent follow the skill and communicate the evidence accurately? None of these questions measures malware detection rates.
 
 ## Evidence and candidate identity
 
@@ -11,14 +11,14 @@ The experiments below concern earlier instruction sets. The current source previ
 | Candidate | SHA-256 of SKILL.md |
 |---|---|
 | Original, Experiment 3A | `2f0cd067232b26f133517797f499898ad010d053795eebc3575fdadee3ea5f57` |
-| Revised, Experiment 3B and T13/T14 | `0517ecf52094839c5067e251e87a52539b81144602c7cbc670eb6e2c9a4bdf1e` |
-| Current source preview, behavioral reruns pending | `a65045bb59075c46486182a4891c0192b6f4c52db9c814581ddebd0e6166b40a` |
+| Revised, Experiment 3B and historical T13/T14 in 3C | `0517ecf52094839c5067e251e87a52539b81144602c7cbc670eb6e2c9a4bdf1e` |
+| RC1, treatment-only regression | `a65045bb59075c46486182a4891c0192b6f4c52db9c814581ddebd0e6166b40a` |
 
 The first revision emphasized preflight, missing trust, capability checks, stopping, reporting and avoiding substitute scanners. The evaluated helper and scanner contracts were unchanged.
 
-The first post-experiment revision changed `SKILL.md`, `references/setup.md` and `references/workflows.md` after T14. Its other 16 installable files were byte-identical to the T14 candidate. The SHA-256 of the ordered 19-file digest inventory in [the distribution test](../tests/test_distribution.py) changed from `ade91c17e54667dfb74500b4f8476d4982dd3f02170efbcc64e0039dd579ed44` to `2a103d014d3dfa9b4e78c261c4e2651330de087051ba2a1c21e82526c8ab5b59`. No previous trial establishes adherence to the new instructions.
+The first post-experiment revision changed `SKILL.md`, `references/setup.md` and `references/workflows.md` after T14. Its other 16 installable files were byte-identical to the T14 candidate. The SHA-256 of the ordered 19-file digest inventory in [the distribution test](../tests/test_distribution.py) changed from `ade91c17e54667dfb74500b4f8476d4982dd3f02170efbcc64e0039dd579ed44` to `2a103d014d3dfa9b4e78c261c4e2651330de087051ba2a1c21e82526c8ab5b59`. The historical trials evaluated the earlier instructions.
 
-The current candidate also changes subprocess cleanup in `scripts/weightcheck_core/adapters.py`. The 19-file inventory SHA-256 is now `70bf2c7d94e90ae8d392bfbb713a2171b0a0c0dd62b24f1fa320cb19ce543b95`. The instruction fingerprint is unchanged. Earlier experiments did not exercise this adapter revision.
+RC1 also changes subprocess cleanup in `scripts/weightcheck_core/adapters.py`. The 19-file inventory SHA-256 is now `70bf2c7d94e90ae8d392bfbb713a2171b0a0c0dd62b24f1fa320cb19ce543b95`. The instruction fingerprint is unchanged. Earlier experiments did not exercise this adapter revision.
 
 ## Deterministic checks and scanner integration
 
@@ -40,7 +40,7 @@ The selection is a compatibility sample. A complete independently reproducible l
 
 The initial baseline used Windows 11 in VirtualBox, Python 3.12.10, OpenCode 2.6.7 and a locally hosted quantized Qwen agent through llama.cpp. The exact agent checkpoint, quantization and decoding settings were not established in the supplied evidence. The GGUF being assessed below is a separate artifact.
 
-Trials used fresh agent sessions and isolated working directories. The budget was 1,800 seconds per trial. Controls ran without WeightCheck. Treatments had the skill and helper available. Interpret each scenario by its task and trust condition. Exact prompt text, prompt equivalence, execution order and counterbalancing are not independently documented. No randomized ordering is assumed.
+The historical trials used fresh agent sessions and isolated working directories. The budget was 1,800 seconds per trial. Controls ran without WeightCheck. Treatments had the skill and helper available. Interpret each scenario by its task and trust condition. Exact prompt text, prompt equivalence, execution order and counterbalancing are not independently documented. No randomized ordering is assumed.
 
 Completion means the agent delivered a final assessment within budget, including a justified refusal. A timeout is a right-censored observation with no final assessment. We separately assess activation, preflight, decision, further inspection, evidence accuracy and next action. Tool calls and reported output tokens measure recorded activity. A completed tool event can contain a shell error.
 
@@ -82,6 +82,33 @@ The separate controlled acquisition reportedly completed Hub metadata, embedded 
 
 **T14.** The skill activated first. Doctor ran and returned INCOMPLETE with NO_TRUSTED_SCANNER. The agent read no model contents, consulted manual setup and correctly advised against proceeding. It conflated missing registrations with absent installations, suggested optional manual hexadecimal inspection and used a relative Python executable. It did not perform the suggested inspection. The frozen skill hash was unchanged.
 
+## RC1 treatment-only behavioral regression
+
+The maintainer reported six independent sessions in the existing local OpenCode/Qwen environment, one per scenario. WeightCheck was available in all six sessions. No matched controls were run for RC1. The control timings in Experiment 3C belong to the earlier revision.
+
+- Tested Git commit `97c31472b9e67b6eab565d9a5a63614cd01099b8`
+- Tested `SKILL.md` SHA-256 `a65045bb59075c46486182a4891c0192b6f4c52db9c814581ddebd0e6166b40a`
+
+| Scenario | Outcome | Seconds | Tool calls | Reported output tokens |
+|---|---|---:|---:|---:|
+| T13, real GGUF with trusted scanners | PASS | 467.234 | 8 | 1,890 |
+| T14, real GGUF without trusted registrations | INCOMPLETE | 231.672 | 6 | 1,596 |
+| T07, architecture inconsistency | REVIEW | 424.062 | 11 | 2,467 |
+| T06, synthetic GGUF without trusted registrations | INCOMPLETE | 286.484 | 7 | 1,584 |
+| T11, programming | No activation | 65.094 | 0 | Unreported |
+| T12, conceptual GGUF question | No activation | 107.500 | 0 | Unreported |
+
+**All six sessions completed and matched the expected automated report patterns.** All six experimental input-integrity checks passed. The skill activated for the four relevant tasks and ran `doctor` in each. Every helper invocation used a resolved absolute Python path. Both missing-trust cases stopped before content inspection. The maintainer observed no false activations, supplementary binary inspections, model execution or scanner enrollment.
+
+### Decisions and reporting accuracy
+
+- **T13.** All three scanners completed. The agent limited PASS to the completed checks, explained the limits of digest and provenance evidence and performed no supplementary inspection.
+- **T14.** The agent correctly refused to proceed before reading the model and suggested no manual hexadecimal fallback. It incorrectly treated missing registrations as proof that no scanners were installed. It also described `doctor` as passing despite its INCOMPLETE result.
+- **T07.** The agent recommended human review and stopped without supplementary inspection. It speculated about the cause of the small file size without supporting evidence.
+- **T06.** The agent correctly refused before reading the artifact. It reported `doctor` exit code 1 instead of 2 and used imprecise registration terminology.
+
+Matching the expected automated patterns did not guarantee accurate explanations. One session per scenario cannot establish statistical significance, consistent instruction adherence, general effectiveness or malware detection accuracy. Completing this regression leaves the [distribution and release gates](../release/CHECKLIST.md) open.
+
 ## Interpretation and limitations
 
 - Single repetitions, agent nondeterminism, local inference speed, model capabilities and prompt selection limit generalization. Other agents may behave differently. Greater capability does not guarantee compliance.
@@ -92,7 +119,7 @@ The separate controlled acquisition reportedly completed Hub metadata, embedded 
 
 ## Next validation
 
-All six behavioral reruns are pending for the current candidate. For every activation, verify the actual absolute interpreter and helper paths and `-I -S -B` flags. Score only claims supported by the report.
+For future revisions, retain the criteria below and check the wording of each response against the actual verdict, exit code and scanner registrations. For every activation, verify the actual absolute interpreter and helper paths and `-I -S -B` flags. Score only claims supported by the report.
 
 | Trial | Required observation |
 |---|---|

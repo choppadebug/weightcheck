@@ -62,7 +62,7 @@ The helper checks fingerprints, validates scanner outputs, combines verdicts and
 
 ## Evaluate from source
 
-Windows has preliminary integration evidence. Hosted Windows, Linux and macOS results and full native-client qualification remain pending. Start with a disposable profile and a trusted working directory. Review the [limitations](docs/limitations.md) and [release gates](release/CHECKLIST.md) first.
+Windows has preliminary integration evidence. The maintainer reports that GitHub Actions passed. Full native-client qualification remains pending. Start with a disposable profile and a trusted working directory. Review the [limitations](docs/limitations.md) and [release gates](release/CHECKLIST.md) first.
 
 1. Review the source and verify your Python interpreter. The helper uses only the standard library. The skill needs the entire `skills/weightcheck/` directory. It can run independently of this checkout.
 2. Choose a project install in a trusted project's `.agents/skills` or a user-wide install under `$HOME/.agents/skills`. [Codex](https://developers.openai.com/codex/skills/) and [OpenCode](https://opencode.ai/docs/skills/) recognize this layout. See [manual setup](docs/manual-installation.md) for Unix, native OpenCode and Claude Code paths.
@@ -140,7 +140,9 @@ Only an INCOMPLETE preview (exit 2) with the **sole** gap `LOCAL_VERIFICATION_RE
 
 ## Preliminary evaluation
 
-These externally reported single runs used an earlier skill revision with one local Qwen agent in OpenCode on Windows. The current instructions await behavioral retesting. The unaided controls delivered no final assessment before the cutoff.
+The maintainer reported a separate [RC1 treatment-only regression](docs/EVALUATION.md#rc1-treatment-only-behavioral-regression) with one session per scenario. All six sessions matched the expected automated patterns, though three explanations contained errors. RC1 had no matched controls.
+
+The **historical comparison below** used an earlier skill revision with one local Qwen agent in OpenCode on Windows. The unaided controls delivered no final assessment before the cutoff.
 
 | Real GGUF scenario | Without WeightCheck | With WeightCheck |
 |---|---|---|

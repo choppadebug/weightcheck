@@ -2,7 +2,8 @@
 
 ## Unreleased — experimental source preview
 
-- Revised agent instructions for scoped verdicts, scanner state, trusted interpreter paths and stopping after a decision. Behavioral retesting is pending.
+- Revised agent instructions for scoped verdicts, scanner state, trusted interpreter paths and stopping after a decision.
+- Recorded the [RC1 treatment-only regression](docs/EVALUATION.md#rc1-treatment-only-behavioral-regression). All six sessions matched expected automated patterns. Reporting errors remain in T06, T07 and T14.
 - Isolated distribution test profiles from installed skills across platforms.
 - Self-contained WeightCheck skill and Python 3.11+ helper for one GGUF, runtime-specific inspection and template comparison.
 - Explicit enrollment, fingerprint checks and revocation for independently installed Guard, Radar and Canary.
