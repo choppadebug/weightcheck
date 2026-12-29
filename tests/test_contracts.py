@@ -2,8 +2,13 @@
 
 import io
 import json
+import os
 import subprocess
 import sys
+import tempfile
+import threading
+import time
+import unittest
 from copy import deepcopy
 from unittest.mock import Mock, patch
 
@@ -13,6 +18,199 @@ from weightcheck_core.metadata import compare
 
 from tests.support import Workspace, call
 from tests.test_acquisition import Hub
+
+
+def cleanup_workspace(tmp, detail, *, windows=sys.platform == "win32"):
+    """Retry only a sharing/lock violation on this scanner test's directory."""
+    if not windows:
+        tmp.cleanup()
+        return
+
+    start = time.monotonic()
+    first = None
+    cleanup_returned = False
+    for attempt, delay in enumerate((0.05, 0.1, 0.2, 0.4, 0.8, None), 1):
+        try:
+            if not cleanup_returned:
+                tmp.cleanup()
+                cleanup_returned = True
+        except OSError as err:
+            if getattr(err, "winerror", None) not in (32, 33) or err.filename != tmp.name:
+                raise
+            if first is None:
+                first = err
+            if delay is None:
+                # tempfile recovery can chain several errors with the same path.
+                for failure in (first, err):
+                    while isinstance(failure, OSError) and failure.filename == tmp.name:
+                        failure.filename = "<scanner workspace>"
+                        failure = failure.__context__
+                first.add_note(
+                    f"{detail} attempts={attempt} elapsed={time.monotonic() - start:.3f}s "
+                    f"last_winerror={err.winerror}"
+                )
+                raise first from err
+        else:
+            # Windows removal can be pending. Only observe after success, never
+            # delete again at a path that could have been reused.
+            try:
+                os.lstat(tmp.name)
+            except FileNotFoundError:
+                if attempt > 1:
+                    print(
+                        f"{detail} attempts={attempt} elapsed={time.monotonic() - start:.3f}s "
+                        f"first_winerror={getattr(first, 'winerror', None)} removed=True",
+                        file=sys.stderr,
+                    )
+                return
+            if delay is None:
+                raise AssertionError(
+                    f"{detail} attempts={attempt} elapsed={time.monotonic() - start:.3f}s "
+                    "cleanup left the directory behind"
+                )
+        time.sleep(delay)
+
+
+class Capture(unittest.TestCase):
+    def capture(self, code, **kwargs):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.cleanup, tmp)
+        popen, timer = subprocess.Popen, threading.Timer
+
+        def launch(*args, **kw):
+            self.proc = popen(*args, **kw)
+            return self.proc
+
+        def watch(*args, **kw):
+            self.timer = timer(*args, **kw)
+            return self.timer
+
+        with patch.object(subprocess, "Popen", launch), patch.object(threading, "Timer", watch):
+            return adapters.capture([sys.executable, "-I", "-S", "-c", code], tmp.name, **kwargs)
+
+    def cleanup(self, tmp):
+        if not hasattr(self, "proc"):
+            tmp.cleanup()
+            return
+        proc = self.proc
+        reaped = proc.returncode is not None
+        if reaped and sys.platform == "win32":
+            import _winapi
+
+            # Check the native signal independently of Popen's cached returncode.
+            reaped = _winapi.WaitForSingleObject(proc._handle, 0) == _winapi.WAIT_OBJECT_0
+        alive = self.timer.is_alive()
+        detail = (
+            f"{self.id()} pid={proc.pid} exit={proc.returncode} reaped={reaped} "
+            f"stdout_closed={proc.stdout.closed} timer_alive={alive}"
+        )
+        if not reaped or not proc.stdout.closed or alive:
+            try:
+                self.fail(detail)
+            finally:
+                tmp.cleanup()
+        del self.proc, self.timer, proc
+        cleanup_workspace(tmp, detail)
+
+    def test_scanner_crash(self):
+        self.assertEqual(self.capture("raise RuntimeError")[0], 1)
+
+    def test_scanner_timeout(self):
+        with self.assertRaises(Failure) as raised:
+            self.capture("import time;time.sleep(2)", timeout=0.1)
+        self.assertEqual(raised.exception.code, "TIMEOUT")
+
+    def test_scanner_output_limit(self):
+        with self.assertRaises(Failure) as raised:
+            self.capture("print('x'*200)", limit=32)
+        self.assertEqual(raised.exception.code, "OUTPUT_LIMIT")
+
+
+class WorkspaceCleanup(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.remove = self.tmp.cleanup
+        self.cleanup = self.enterContext(patch.object(self.tmp, "cleanup"))
+        self.sleep = self.enterContext(patch.object(time, "sleep"))
+
+    def error(self, code):
+        err = PermissionError(13, "denied", self.tmp.name)
+        err.winerror = code
+        return err
+
+    def test_first_attempt(self):
+        self.cleanup.side_effect = self.remove
+        cleanup_workspace(self.tmp, "probe", windows=True)
+        self.cleanup.assert_called_once()
+        self.sleep.assert_not_called()
+
+    def test_transient_lock(self):
+        def remove():
+            if self.cleanup.call_count == 1:
+                raise self.error(32)
+            self.remove()
+
+        self.cleanup.side_effect = remove
+        with patch.object(sys, "stderr", io.StringIO()) as log:
+            cleanup_workspace(self.tmp, "probe", windows=True)
+        self.assertIn("attempts=2", log.getvalue())
+        self.assertNotIn(self.tmp.name, log.getvalue())
+        self.assertEqual(self.cleanup.call_count, 2)
+        self.sleep.assert_called_once()
+
+    def test_persistent_lock(self):
+        errors = [self.error(32) for _ in range(6)]
+        self.cleanup.side_effect = errors
+        with self.assertRaises(PermissionError) as raised:
+            cleanup_workspace(self.tmp, "probe", windows=True)
+        self.assertIs(raised.exception, errors[0])
+        self.assertEqual(self.cleanup.call_count, 6)
+        self.assertEqual(self.sleep.call_count, 5)
+        self.assertAlmostEqual(sum(c.args[0] for c in self.sleep.call_args_list), 1.55)
+
+    def test_unrelated_errors(self):
+        other = self.error(32)
+        other.filename = "other"
+        for err, windows in [
+            (self.error(5), True),
+            (OSError("I/O"), True),
+            (other, True),
+            (self.error(32), False),
+        ]:
+            with self.subTest(err=type(err), windows=windows):
+                self.cleanup.side_effect = err
+                with self.assertRaises(OSError) as raised:
+                    cleanup_workspace(self.tmp, "probe", windows=windows)
+                self.assertIs(raised.exception, err)
+                self.sleep.assert_not_called()
+
+    def test_live_child_fails_without_retry(self):
+        case = Capture("test_scanner_crash")
+        case.proc = Mock(returncode=None)
+        case.proc.stdout.closed = True
+        case.timer = Mock()
+        case.timer.is_alive.return_value = False
+        self.cleanup.side_effect = self.remove
+        with self.assertRaisesRegex(AssertionError, "reaped=False"):
+            case.cleanup(self.tmp)
+        self.cleanup.assert_called_once()
+        self.sleep.assert_not_called()
+
+    def test_pending_removal_only_rechecks(self):
+        self.remove()
+        with (
+            patch.object(os, "lstat", side_effect=[Mock(), FileNotFoundError()]),
+            patch.object(sys, "stderr", io.StringIO()),
+        ):
+            cleanup_workspace(self.tmp, "probe", windows=True)
+        self.cleanup.assert_called_once()
+        self.sleep.assert_called_once()
+
+    def test_cleanup_must_remove_directory(self):
+        with self.assertRaisesRegex(AssertionError, "left the directory"):
+            cleanup_workspace(self.tmp, "probe", windows=True)
+        self.assertEqual(self.sleep.call_count, 5)
 
 
 class Contracts(Workspace):
@@ -73,17 +271,6 @@ class Contracts(Workspace):
             for out in ("{", "{}", '{"x":0,"x":1}', "NaN", "[]"):
                 with self.assertRaises((ValueError, TypeError, KeyError, Failure)):
                     parser(0, out, self.path, "")
-
-    def test_crash_timeout_limit(self):
-        cmd = [sys.executable, "-I", "-S", "-c"]
-        self.assertEqual(adapters.capture(cmd + ["raise RuntimeError"], self.root)[0], 1)
-        for code, kwargs, reason in [
-            ("import time;time.sleep(2)", dict(timeout=0.1), "TIMEOUT"),
-            ("print('x'*200)", dict(limit=32), "OUTPUT_LIMIT"),
-        ]:
-            with self.assertRaises(Failure) as raised:
-                adapters.capture(cmd + [code], self.root, **kwargs)
-            self.assertEqual(raised.exception.code, reason)
 
     def test_capture_cleanup(self):
         # Model asynchronous termination: kill requests exit, only wait reaps.
