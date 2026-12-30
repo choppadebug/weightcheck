@@ -2,6 +2,12 @@
 
 This is a manual maintainer procedure. The [offline suite](../CONTRIBUTING.md) requires no real scanner or Hub access. Live work needs separate human approval. A successful development run cannot authorize distribution.
 
+## Installation evidence
+
+The maintainer reports a successful public repository install on a Windows host using Node.js, `npm.cmd`, `npx.cmd` and Git. The command `npx skills@1.12.2 add choppadebug/weightcheck` offered interactive agent and scope selection. The maintainer also reports installing and registering GGUF Guard 0.1.0, GGUF Radar 0.2.8 and Canary 0.3.1 using the existing helper and dedicated environments. The [public repository](https://github.com/choppadebug/weightcheck) and [skills.sh listing](https://www.skills.sh/choppadebug/weightcheck/weightcheck) were reachable during documentation review.
+
+This is host-specific evidence. Exact installed file fingerprints, Node and client versions, every scope and platform, and scanner execution on the final candidate remain to be qualified. Directory listing does not establish endorsement or security review. Keep the [release checklist](../release/CHECKLIST.md) open.
+
 ## Prepare a controlled environment
 
 1. Use a disposable, unprivileged account or VM with a private local filesystem, no automatic model importers and no concurrent writers. Keep the checkout, scanner environments, state, evidence and destination separate. Scanners are trusted code and can access local resources and the network.

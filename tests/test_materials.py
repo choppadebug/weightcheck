@@ -85,13 +85,25 @@ class Materials(unittest.TestCase):
 
     def test_installer_scope(self):
         readme = (ROOT / "README.md").read_text("utf8")
-        self.assertNotIn("npx", readme)
-        self.assertIn("docs/manual-installation.md#optional-cli-installation", readme)
+        command = "npx skills@1.12.2 add choppadebug/weightcheck"
+        self.assertEqual([line for line in readme.splitlines() if "npx skills" in line], [command])
+        start = readme.split("## Getting started", 1)[1].split("## Usage examples", 1)[0]
+        self.assertIn(f"```sh\n{command}\n```", start.split("<details>", 1)[0])
+        for anchor in (
+            "manual-installation",
+            "optional-cli-installation",
+            "privacy-and-telemetry",
+            "gguf-guard",
+            "gguf-radar",
+            "canary",
+            "verify-your-setup",
+        ):
+            self.assertIn(f"docs/manual-installation.md#{anchor}", start)
         manual = (ROOT / "docs/manual-installation.md").read_text("utf8")
         first = manual.index("npx skills@")
         for phrase in ("$parent/weightcheck/scripts/weightcheck.py", "Push-Location"):
-            self.assertIn(phrase, readme)
             self.assertIn(phrase, manual[:first])
+        self.assertIn(command, manual)
         for phrase in (
             "DISABLE_TELEMETRY",
             "project install",

@@ -10,7 +10,7 @@ In Codex or OpenCode, ask it to check a GGUF, review an Ollama Modelfile, compar
 
 **Experimental source preview.** Behavioral trials used OpenCode on Windows. No installable release has been qualified. [Qualification status](release/CHECKLIST.md)
 
-[How it works](#how-it-works) · [Getting started](#getting-started) · [Scanners](#supported-scanners) · [Examples](#usage-examples) · [Verdicts](#understanding-the-results) · [Evidence](#experimental-results) · [Security](#security-and-limitations)
+[Install](#getting-started) · [WeightCheck on skills.sh](https://www.skills.sh/choppadebug/weightcheck/weightcheck) · [How it works](#how-it-works) · [Scanners](#2-connect-a-scanner) · [Examples](#usage-examples) · [Verdicts](#understanding-the-results) · [Evidence](#experimental-results) · [Security](#security-and-limitations)
 
 ## Why inspect the distribution?
 
@@ -48,78 +48,41 @@ Consent and preflight depend on the agent following the skill. The helper cannot
 
 ## Getting started
 
-### Step 1 — Install the skill
-
-Start with a compatible agent, a [trusted Python 3.11+ interpreter](docs/manual-installation.md#verify-python) and a reviewed checkout. Use a disposable profile for evaluation. You’ll need a separate scanner for the first assessment.
-
-Copy the **entire `skills/weightcheck/` folder** to one location below. Stop if it already exists. Confirm that `SKILL.md` sits directly inside `weightcheck/`.
-
-| Agent | User folder on Windows, macOS or Linux | Trusted project folder |
-|---|---|---|
-| [Codex](https://developers.openai.com/codex/skills/) | `~/.agents/skills/weightcheck` | `.agents/skills/weightcheck` |
-| [OpenCode](https://opencode.ai/docs/skills/) | `~/.agents/skills/weightcheck` | `.agents/skills/weightcheck` |
-| [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/weightcheck` | `.claude/skills/weightcheck` |
-
-`~` means your home in the agent’s environment (`$HOME` in PowerShell). For a user-wide Codex or OpenCode install, run one example from the checkout root.
-
-<details>
-<summary>Windows / PowerShell</summary>
-
-```powershell
-$parent = Join-Path $HOME '.agents/skills'
-New-Item -ItemType Directory -Path "$parent/weightcheck" -ErrorAction Stop |
-  ForEach-Object { Copy-Item ./skills/weightcheck/* $_.FullName -Recurse -ErrorAction Stop }
-```
-
-The [preflight walkthrough](docs/manual-installation.md#check-the-installed-skill) resolves `$parent/weightcheck/scripts/weightcheck.py` and uses `Push-Location` to check it outside the checkout.
-
-</details>
-
-<details>
-<summary>macOS and Linux</summary>
+### 1. Install WeightCheck
 
 ```sh
-parent="$HOME/.agents/skills"
-mkdir -p "$parent" && mkdir "$parent/weightcheck" &&
-  cp -R skills/weightcheck/. "$parent/weightcheck/"
+npx skills@1.12.2 add choppadebug/weightcheck
 ```
 
-</details>
+This installer needs [Node.js 22.20.0+](https://github.com/vercel-labs/skills/blob/v1.12.2/package.json), npm/npx and Git. WeightCheck itself needs **Python 3.11+**. Scanners are separate.
 
-<details>
-<summary>Other installation options</summary>
+Choose your agents and project or user scope. Review the destination before confirming, inspect the installed files, then refresh or restart your agent. The command pins the installer. It fetches the current repository content, which can change.
 
-See [native OpenCode paths](docs/manual-installation.md#skill-locations) and the [optional CLI installation](docs/manual-installation.md#optional-cli-installation), including network and telemetry considerations.
+[skills.sh listing](https://www.skills.sh/choppadebug/weightcheck/weightcheck) · [Manual or offline install](docs/manual-installation.md#manual-installation) · [Advanced CLI options](docs/manual-installation.md#optional-cli-installation) · [Privacy and telemetry](docs/manual-installation.md#privacy-and-telemetry)
 
-</details>
+### 2. Connect a scanner
 
-Restart the agent, confirm which copy it found and [run the preflight check](docs/manual-installation.md#check-the-installed-skill). Expect `INCOMPLETE` on a fresh profile until you connect a scanner.
+For a local GGUF, start with **GGUF Guard**. It checks printable header text and can miss encoded instructions or structural problems. Install your chosen scanner independently, verify its source and dependencies, then register it yourself. Keep approval under human control.
 
-### Step 2 — Connect a security scanner
-
-Scanners are installed separately. For one local GGUF, [manually install GGUF Guard](docs/manual-installation.md#minimal-setup-with-guard) and [register it](docs/manual-installation.md#register-guard). Guard flags suspicious text in the header. It can miss encoded instructions and doesn’t validate GGUF structure.
-
-You choose, install, verify and approve each [scanner](#supported-scanners) yourself. Never delegate registration to the agent.
-
-[Manual setup](docs/manual-installation.md#manual-scanner-setup-for-humans) · [Trust and revocation](docs/trust-management.md) · [Troubleshooting](docs/manual-installation.md#troubleshooting)
-
-### Step 3 — Ask your agent
-
-> Use WeightCheck to inspect ./model.gguf for llama.cpp. Check only this local file. Don’t load it, execute it or change my configuration.
-
-The agent should run `doctor`, confirm GGUF coverage, then scan and report the verdict, digest, findings and limits. If preflight reports `INCOMPLETE` with `NO_TRUSTED_SCANNER`, the agent should stop before reading the file. Unregistered scanners may still be installed. [First scan walkthrough](docs/manual-installation.md#first-local-assessment)
-
-## Supported scanners
-
-| Scanner | Tested version | Inputs and checks | Limits |
+| Scanner | Best suited for | Supported version | Setup |
 |---|---|---|---|
-| [GGUF Guard](https://github.com/frenchchoco/gguf-guard) | 0.1.0 | GGUF header strings, Modelfile, model and tokenizer configs, Jinja templates and model cards | Text heuristics only. Checks the GGUF prefix in previews. |
-| [GGUF Radar](https://github.com/Root0ne/gguf-radar) | 0.2.8 | GGUF structure, tokenizer config and Jinja templates | Local mode only. Checks the extracted template in previews. |
-| [Canary / c4nary](https://github.com/paraxaQQ/canary) | 0.3.1 | Local GGUF metadata, templates and structure | No preview, deep tokenizer or bundle checks. |
+| [GGUF Guard](https://github.com/frenchchoco/gguf-guard) | GGUF header strings, Modelfiles, configs, templates and model cards | 0.1.0 | [Connect Guard](docs/manual-installation.md#gguf-guard) |
+| [GGUF Radar](https://github.com/Root0ne/gguf-radar) | GGUF structure, tokenizer config and Jinja templates | 0.2.8 | [Connect Radar](docs/manual-installation.md#gguf-radar) |
+| [Canary](https://github.com/paraxaQQ/canary) | Local GGUF metadata, templates and structure | 0.3.1 (`c4nary`) | [Connect Canary](docs/manual-installation.md#canary) |
 
-One applicable scanner suffices for a local GGUF. A Modelfile requires Guard. Hugging Face preview and acquisition require Guard or Radar. Combining scanners broadens coverage. **Every enabled, applicable scanner must complete successfully for PASS.**
+One applicable scanner suffices for a local GGUF. A Modelfile needs Guard. Hugging Face previews and acquisition need Guard or Radar. Additional scanners complement each other. **All enabled, applicable scanners must complete successfully for PASS.** [Coverage and limits](docs/scanners.md)
 
-[Windows integration evidence](docs/EVALUATION.md) · [Scanner contracts](docs/scanners.md)
+### 3. Verify your setup
+
+> Use WeightCheck to check which security scanners are registered, verified and available on my machine. Do not install or approve anything.
+
+Expect `doctor` to return PASS with your chosen scanner marked `verified` and available. This checks readiness only. It never assesses a model or guarantees coverage for every workflow. [Direct CLI check](docs/manual-installation.md#verify-your-setup) · [Troubleshooting](docs/manual-installation.md#troubleshooting)
+
+### 4. Ask your agent
+
+> Use WeightCheck to inspect ./model.gguf before I configure it with llama.cpp. Do not load or execute it.
+
+The agent should confirm coverage before reading the file, then report the verdict, digest, findings and limits. With `NO_TRUSTED_SCANNER` it should stop. An unregistered scanner may already be installed. [More examples](#usage-examples)
 
 ## Usage examples
 
