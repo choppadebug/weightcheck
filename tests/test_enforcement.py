@@ -141,7 +141,7 @@ class Reference(unittest.TestCase):
             integrity.reference("radar")
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch.object(integrity, "MANIFEST", Path(tmp) / "m"),
+            patch.object(integrity, "MANIFEST", Path(tmp).resolve(strict=True) / "m"),
         ):
             m = integrity.MANIFEST
             with self.assertRaisesRegex(Failure, "REFERENCE_MISSING"):
