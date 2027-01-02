@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 from release.package_skill import MANIFEST, SKILL, build, checksum, extract, verify
+from tests.scanner_fixtures import package
 from tests.support import TEMPLATE, fixture
 from tests.test_acquisition import Hub
 
@@ -24,6 +25,16 @@ print(json.dumps(dict(tool="gguf-radar",version="0.2.8",authenticated=False,targ
 """
 
 # Only the extracted skill and stdlib exist on this child's import path.
+FIXTURE_DRIVER = """
+import sys,runpy,json
+from pathlib import Path
+sys.path.insert(0,str(Path(sys.argv[1]).parent))
+from weightcheck_core import integrity
+integrity.MANIFEST = Path('fixture.json').resolve()
+doc=json.loads(integrity.MANIFEST.read_bytes())
+integrity.PINS["radar"]=integrity.policy_id(doc,"radar")
+"""
+
 DRIVER = """
 import io,sys,json,runpy,urllib.request
 from pathlib import Path
@@ -60,9 +71,39 @@ class Distribution(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(skill)
 
+    def test_installed_instructions(self):
+        skill = extract(self.data, self.root)
+        refs = skill / "references"
+        doc = (refs / "setup.md").read_text("utf8")
+        manifest = json.loads((refs / "scanner-integrity.json").read_bytes())
+        registry = json.loads((refs / "scanners.json").read_bytes())
+        before, review = doc.split("### 2. Review every file")
+        gate, after = review.split("### 3. Install offline")
+        offline, approval = after.split("### 4. Register manually")
+        for name, item in manifest["scanners"].items():
+            spec = item["distribution"] + "==" + registry[name]["version"]
+            self.assertIn(item["filename"], before)
+            self.assertIn(item["sha256"], before)
+            self.assertIn(registry[name]["source"], before)
+            self.assertGreaterEqual(before.count(spec), 3)
+        self.assertIn("Stop on any mismatch", gate)
+        self.assertIn("every dependency", gate)
+        self.assertIn("unavailable evidence", gate)
+        self.assertNotIn("pip --isolated install", before + gate)
+        self.assertNotIn("--approve", before.split("### 1. Download")[1] + gate + offline)
+        self.assertEqual(
+            before.count("download --index-url https://pypi.org/simple --only-binary=:all:"), 2
+        )
+        self.assertEqual(offline.count("install --no-index --no-deps --only-binary=:all:"), 2)
+        self.assertEqual(offline.count("pip --isolated check"), 2)
+        self.assertEqual(approval.count("--approve --json"), 2)
+        self.assertEqual(approval.count("doctor --json"), 2)
+
     def test_source_bytes(self):
         with zipfile.ZipFile(io.BytesIO(self.data)) as archive:
             self.assertEqual(archive.namelist(), ["weightcheck/" + n for n in MANIFEST])
+            self.assertIn("weightcheck/references/scanner-integrity.json", archive.namelist())
+            self.assertFalse(any(name.endswith(".whl") or "release/" in name for name in MANIFEST))
             for name in MANIFEST:
                 self.assertEqual(archive.read("weightcheck/" + name), (SKILL / name).read_bytes())
         self.assertEqual(
@@ -76,7 +117,7 @@ class Distribution(unittest.TestCase):
         )
         self.assertEqual(
             hashlib.sha256(inventory.encode()).hexdigest(),
-            "a09a1aa68da777abde1f6e63f89580ad1197c43eb5d0ff70807a340fc7b2f620",
+            "391a0e8a929e1b06211c275df4ec853b0531cfb95adb49bf99254918f4c2ad8d",
         )
 
     def test_stale_instructions_with_matching_checksum(self):
@@ -128,7 +169,10 @@ class Distribution(unittest.TestCase):
 
     def invoke(self, exit_code, *args, remote=False):
         cmd = [sys.executable, "-I", "-S", "-B"]
-        if remote:
+        if getattr(self, "fixture", False):
+            local = "sys.argv=sys.argv[1:]\nrunpy.run_path(sys.argv[0],run_name='__main__')"
+            cmd += ["-c", FIXTURE_DRIVER + (DRIVER if remote else local)]
+        elif remote:
             cmd += ["-c", DRIVER]
         p = subprocess.run(
             [*cmd, str(self.script), *map(str, args), "--json"],
@@ -157,13 +201,16 @@ class Distribution(unittest.TestCase):
 
     def test_installed_handoff(self):
         self.install("user/.agents/skills")
-        site = self.root / "site"
-        package = site / "gguf_radar"
-        package.mkdir(parents=True)
-        (package / "__init__.py").touch()
-        main = package / "__main__.py"
-        main.write_text(RADAR)
-        (site / "gguf_radar-0.2.8.dist-info").mkdir()
+        doc = json.loads(
+            (self.script.parents[1] / "references/scanner-integrity.json").read_bytes()
+        )
+        site = package(self.root, "radar", RADAR, doc)
+        main = site / "gguf_radar/__main__.py"
+        rejected = self.invoke(2, "trust", "radar", "--source", site, "--approve")
+        self.assertEqual(rejected["findings"][0]["id"], "TRUST_PACKAGE_MISMATCH")
+        self.assertFalse(list(self.root.rglob("trust.json")))
+        (self.cwd / "fixture.json").write_text(json.dumps(doc))
+        self.fixture = True
         self.invoke(0, "trust", "radar", "--source", site, "--approve")
         records = list(self.root.rglob("trust.json"))
         self.assertEqual(len(records), 1)
@@ -205,5 +252,5 @@ class Distribution(unittest.TestCase):
         self.assertEqual(self.invoke(2, *args)["findings"][-1]["id"], "HANDOFF_MISMATCH")
         main.write_text("# inert change")
         r = self.invoke(2, *args, "--base", base)
-        self.assertEqual(r["findings"][0]["id"], "TRUST_CHANGED")
+        self.assertEqual(r["findings"][0]["id"], "TRUST_PACKAGE_MISMATCH")
         self.assertEqual(r["checks"][0]["execution"], "refused")

@@ -6,7 +6,7 @@ Already installed the skill? Go straight to [shell setup](#prepare-your-shell), 
 
 ## Manual installation
 
-Use a reviewed checkout for an offline copy, a fixed commit or a custom destination. No Node.js or npm is needed. Copy the entire `skills/weightcheck/` folder into **one** of the parent directories below. Stop if `weightcheck` already exists there. Compare all [19 files](../release/manifest.txt) with your reviewed source.
+Use a reviewed checkout for an offline copy, a fixed commit or a custom destination. No Node.js or npm is needed. Copy the entire `skills/weightcheck/` folder into **one** of the parent directories below. Stop if `weightcheck` already exists there. Compare all [21 files](../release/manifest.txt) with your reviewed source.
 
 ### Skill locations
 
@@ -115,6 +115,8 @@ A fresh profile should return `INCOMPLETE` (exit 2) with `NO_TRUSTED_SCANNER`. Y
 Use [shell setup](#prepare-your-shell) first. Pick one scanner for a local GGUF. Only a human operator should install, approve or revoke a scanner. Run each step separately and stop on failure. Never delegate `--approve` to the agent.
 
 Upstream projects maintain their installers. Follow the pinned instructions below for WeightCheck compatibility. Verify maintainers, source revisions, signatures or independent attestations where available, and every dependency. A hash match alone cannot establish publisher identity. Keep a record of what you approved.
+
+**Upgrading an existing installation.** Valid Guard approvals remain usable. For `legacy` Radar or Canary, review the existing environment and repeat only its trust command below with the existing absolute site path. Run doctor again. No reinstall is needed if the files match. The helper checks exact package files, resources and stable metadata against its bundled inventory at approval and before execution. Dependencies still need independent review.
 
 ### GGUF Guard
 
@@ -360,7 +362,7 @@ canary  0.3.1   unregistered      False   False     False
 
 </details>
 
-Doctor verifies registrations without running scanners or assessing a model. `NO_TRUSTED_SCANNER` means none is available to WeightCheck. Discovery alone cannot establish trust. A matching fingerprint confirms consistency within the checked scope. See [all six states](trust-management.md#scanner-states).
+Doctor reads registrations without changing trust, running scanners or assessing a model. `NO_TRUSTED_SCANNER` means none is available to WeightCheck. Discovery alone cannot establish trust. A matching fingerprint confirms consistency within the checked scope. See [scanner states](trust-management.md#scanner-states).
 
 Alternatively, ask your agent in a trusted session.
 
@@ -452,13 +454,15 @@ The CLI pin controls the installer version only. The unpinned GitHub source can 
 | Unsupported scanner build | Check the exact [supported version](scanners.md). Rebuild in a new environment if needed. |
 | Wrong package path | Use the environment’s `pip show` location and confirm it is the dedicated absolute `site-packages` directory. |
 | `NO_TRUSTED_SCANNER` | Check the active [user profile](trust-management.md) and registration. A scanner can be installed but unregistered. |
+| Package mismatch or unsupported layout | Investigate unexpected files and line endings. If needed, rebuild in a clean dedicated environment from reviewed wheels. Never edit the reference or approval record. |
+| Missing or invalid integrity reference | Restore the reviewed skill and rerun doctor. An existing experimental `reference_lost` hold needs explicit reapproval. Follow [trust guidance](trust-management.md). |
 | Fingerprint changed after upgrade | Stop. Review [updates and revocation](trust-management.md#update-or-revoke-a-scanner) before any new approval. |
 
 ## Update or remove WeightCheck
 
 Close active sessions. Identify the exact skill folder, links and scope. Review changes against a trusted revision before replacing anything. For a manual copy, back up the old folder outside discovery paths and repeat the copy into a new destination. For removal, remove only that copy. For CLI-managed installs use the pinned CLI’s [removal options](https://github.com/vercel-labs/skills/blob/v1.12.2/docs/commands.md#skills-remove) for the original scope. Check shared targets before removing links. Restart, confirm discovery and rerun doctor after updating.
 
-Removing a skill does not revoke or uninstall scanners. [Revoke unwanted registrations](trust-management.md#update-or-revoke-a-scanner) before removing the helper.
+Verify the intended helper revision and absolute path across all clients sharing a profile. Retire older copies that may accept approvals without enforcing current checks. See [trust compatibility](trust-management.md). Removing a skill does not revoke or uninstall scanners. [Revoke unwanted registrations](trust-management.md#update-or-revoke-a-scanner) before removing the helper.
 
 ## Paths and native hashes
 

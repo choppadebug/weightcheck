@@ -40,6 +40,8 @@ Review the complete wheel set independently and save version and hash evidence p
 & $pkgPy -I -m pip freeze --all
 ```
 
+For upgrade testing use a separate working copy of the isolated registrations. Preserve the originals. Require unchanged verified Guard and `legacy` for older enabled Radar and Canary records with doctor exit 2. Confirm doctor leaves the registry unchanged. Reapprove each matching package manually. Record the [current policy IDs](scanner-integrity.md), installation fingerprints and schema 2.1 evidence. In another isolated profile approve clean disposable copies, alter a covered file in each copy and require doctor and re-registration to refuse with `TRUST_PACKAGE_MISMATCH` and exit 2 without registry changes. Test dependency drift separately. Stop on any unexpected result.
+
 Only a human operator should run each registration with `--approve`. Do not activate the scanner environment for the helper. Require doctor exit 0 and verified state, expected version, capabilities and fingerprint for each selected installation. PATH discovery is optional. Investigate drift before reapproval. Never edit fingerprints to force acceptance.
 
 ## Controlled contracts and acquisition

@@ -25,7 +25,7 @@ def read_input(path, fmt):
         return f.read(HEADER if fmt == "gguf" else MAX_TEXT)
 
 
-def sidecar(r, path, tpl, hygiene=False):
+def sidecar(r, records, path, tpl, hygiene=False):
     fmt = kind(path)
     scope = "repository" if hygiene or not supports(r, fmt) else "direct"
     require(fmt not in ("gguf", "unsupported"), "UNSUPPORTED_SIDECAR", "INCOMPLETE")
@@ -36,10 +36,12 @@ def sidecar(r, path, tpl, hygiene=False):
     failed = any(f["verdict"] in ("ERROR", "INCOMPLETE", "BLOCK") for f in r["findings"][prior:])
     r["related"].append(dict(format=fmt, sha256=sha, scope=scope, size=len(data)))
     before = len(r["checks"])
-    adapters.check(r, path, fmt, scope, sha, optional=scope == "repository")
-    r["related"][-1]["scanner_attempted"] = any(
-        c["execution"] in ("launched", "completed", "timeout") for c in r["checks"][before:]
-    )
+    try:
+        adapters.check(r, records, path, fmt, scope, sha, optional=scope == "repository")
+    finally:
+        r["related"][-1]["scanner_attempted"] = any(
+            c["execution"] in ("launched", "completed", "timeout") for c in r["checks"][before:]
+        )
     require(digest(path) == sha, "ARTIFACT_CHANGED", "BLOCK")
     compare(r, tpl, other, fmt, scope, required=False, sha=sha, failed=failed)
 
@@ -74,7 +76,7 @@ def reference(r, base, tpl, candidate=None):
         compare(r, tpl, None, "user_selected_local", "direct", failed=True)
 
 
-def scan_local(r, args):
+def scan_local(r, args, records):
     path = local(args.path)
     fmt = kind(path)
     runtime_policy(r, fmt)
@@ -87,9 +89,9 @@ def scan_local(r, args):
     if args.sha256 and sha != args.sha256:
         raise Failure("DIGEST_MISMATCH", "BLOCK")
     tpl = inspect_bytes(r, data, fmt, size, "direct")
-    adapters.check(r, path, fmt, "direct", sha)
+    adapters.check(r, records, path, fmt, "direct", sha)
     for extra in args.related:
-        sidecar(r, local(extra), tpl)
+        sidecar(r, records, local(extra), tpl)
     reference(r, args.base, tpl, path)
     require(digest(path) == sha, "ARTIFACT_CHANGED", "BLOCK")
     r["bytes_verified"] = bool(args.sha256)

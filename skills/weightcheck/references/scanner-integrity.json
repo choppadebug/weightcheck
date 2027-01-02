@@ -1,0 +1,111 @@
+{
+  "policy_version": 1,
+  "review": {
+    "canary": {
+      "provenance": "pypi_provenance_unavailable",
+      "review_date": "2026-12-30",
+      "source": "https://github.com/paraxaQQ/canary/tree/b2eb66b8d2d3c737316518bb8b36afdd58e8fe85",
+      "source_comparison": "git_blobs_crlf_to_lf",
+      "url": "https://files.pythonhosted.org/packages/3b/d9/64d91b435ab06efb7c008d45e7617bd336bc1a310a6af3b680cbe4b4a85d/c4nary-0.3.1-py3-none-any.whl"
+    },
+    "radar": {
+      "provenance": "pypi_publish_statement_observed",
+      "review_date": "2026-12-30",
+      "source": "https://github.com/Root0ne/gguf-radar/tree/d2d693c45bf75d67695f13f76d04e2684a5b22f8",
+      "source_comparison": "git_blobs_exact",
+      "url": "https://files.pythonhosted.org/packages/e6/9c/62bf231f6046eb045ffcbaf4c2a55e5786ba9696564a51a914e65878db6b/gguf_radar-0.2.8-py3-none-any.whl"
+    }
+  },
+  "scanners": {
+    "canary": {
+      "distribution": "c4nary",
+      "filename": "c4nary-0.3.1-py3-none-any.whl",
+      "files": {
+        "c4nary-0.3.1.dist-info/METADATA": "4ea180bb753bf9ab7ae3792fd6ac5dc2b2d3f54cd260cc16b7d2f08c9101ff82",
+        "c4nary-0.3.1.dist-info/WHEEL": "2b6eb4118ce7cd7b09601406aa623c553c4476265836f0d9c16f5c061f7efcc0",
+        "c4nary-0.3.1.dist-info/entry_points.txt": "76a3d48f267694cab11e5ec375f8dadc8f26da7b4f928578dcc3f6d92d14d820",
+        "c4nary-0.3.1.dist-info/licenses/LICENSE": "7ebfb4fbe68fc8a2a800bdff8675375e32a776625682bd27e9713ee24b885abe",
+        "c4nary-0.3.1.dist-info/top_level.txt": "3d53104fb621bbfc08fd6045af30d78f1ea494b23538462ef613b6d2f185db76",
+        "c4nary/__init__.py": "0530a1b62c944c3e2efc3ba14329d6c26c2f40b946ff333323d134b497808ddc",
+        "c4nary/__main__.py": "c55b9ffe32067853cb73e4e3d7478a9187a192b69ab8b90b0620c45ae1158c0d",
+        "c4nary/bundle.py": "4a970f8d3a0bb19e7d28719140d8bc4b289f08fece0e5f4c5a5db198e971a53f",
+        "c4nary/cli.py": "7483ea270420ff801086b8365224d2a36d6e70e83a4545eca6dbd41ad2c97736",
+        "c4nary/coverage.py": "c16e8ba0e58c0acc218ef5395cd0877a11848d77fa33b9e468cdf0965c6df36f",
+        "c4nary/integrity.py": "7c89f823e2acdd5cd53609575dac88f3a8957f9e5cc6246c8d39ec6f4673a221",
+        "c4nary/known_templates/chatml.jinja": "fcf7a096fe99a48fd9ad2b250bf9237e96e8f48bffec1c7ea4d3f225176cd40e",
+        "c4nary/known_templates/llama-3.jinja": "51cae80fbc29f47ae194cff291a4fbbd9358bc270b939b078bf25b489384b87e",
+        "c4nary/known_templates/mistral.jinja": "6439f642d4e619817cc31f7d857831db78e40ec1b55500e84957d1e428169ed2",
+        "c4nary/known_templates/qwen.jinja": "f0206845c9ebc3abb4735d44f286eb81ce99238ad2accc710c6fc60e6cb8ccc8",
+        "c4nary/mcp_server.py": "b7bf72baf5b0655a9b5730a4caa434d885a89ecb83d65b2b7c4956fc374b86f8",
+        "c4nary/parser.py": "5aaf8fd5f7bc4aa13eea0169ac8f436364724914c8e04443d3bed275e0b77475",
+        "c4nary/policy.py": "0b48a284e854342ab4d1b44a12300a9cce0bb7bb04be140ff20376f598244a70",
+        "c4nary/provenance.py": "b6da9e63a1edf2d6fa024daae80dd9427e82ccde80502e73a86acf12b929a2e3",
+        "c4nary/remote.py": "fb0df0a8dce4200421b1117530fd68c07497c38b731367407c1c9defbe59bc1c",
+        "c4nary/report.py": "03ca18290cf8b324bc6b050e464576b91baccf2e56c60a77b9a24cba1631dbf5",
+        "c4nary/rules/__init__.py": "cfd165970f5fcb8476ed20d2516c51f3604a4cfc5b6d5e86dae4fd75d1c236c1",
+        "c4nary/rules/config.py": "71f486fbf3c947abac534604551b70a94db1c336a5148a990a228754e788d511",
+        "c4nary/rules/metadata.py": "59b73c97b9f20ca281085b83a09bc2aebe469b73ef1742571f777b3ea1c5002d",
+        "c4nary/rules/python_code.py": "636e3bfa954604122d344bcc11e41cc81700ad5c4c234fe90b4fcf23fae48d79",
+        "c4nary/rules/registry.py": "b84c4c7bbfcd890309f77f9a3a0906700fc8fac9a5043f7d0012726537a6745e",
+        "c4nary/rules/structure.py": "e6280df13fe8322e9955c7b848c57049838669c58566de8988052833dfdf2b44",
+        "c4nary/rules/template.py": "4012c320511bf4328ddab4516015684cee2d70fc21a626430df60a5612f4b2b3",
+        "c4nary/rules/tokenizer.py": "ec6cf6c90182b47ada6c6e0a757fa09c3d37f4f60a969eb2c67c91652c92fb67",
+        "c4nary/rules/tokenizer_json.py": "0247b173512c776107fc13c9dab0c7f05f2b227807fd89c4b21a186528184362",
+        "c4nary/sarif.py": "74b6be0417bb1de28bed5bd15c0ea3b19859b1817bf24d02191d0f8d0f2e1629",
+        "c4nary/template_ast.py": "a9a9775814c1c8367b38401da2b894761631e1222042a6d280e760730b60268e"
+      },
+      "module": "c4nary",
+      "sha256": "635ee6525b1539714e83c9b507874d05a209a0a8abc45c8959bf57f6b6e0f1bc",
+      "version": "0.3.1"
+    },
+    "radar": {
+      "distribution": "gguf-radar",
+      "filename": "gguf_radar-0.2.8-py3-none-any.whl",
+      "files": {
+        "gguf_radar-0.2.8.dist-info/METADATA": "cbda5e266252c7c646e92611922027640bfedb263eec2282364e832d3626a3bc",
+        "gguf_radar-0.2.8.dist-info/WHEEL": "98e75747d0b7c0c568bfb71263c3d8f970b3a374a6996087bc642be5cb09a1aa",
+        "gguf_radar-0.2.8.dist-info/entry_points.txt": "0f6d8740eaafad4f2251759b2b7032fb92c6b7024428635fb303f0e6f167ab62",
+        "gguf_radar-0.2.8.dist-info/licenses/LICENSE": "3deca97378198709bd80197ef1a311f9fe9b622e6c9ad173f7ee1cb4042d1339",
+        "gguf_radar-0.2.8.dist-info/licenses/LICENSE-ASSETS": "7c591f30ea535437dd0c595fc7138de1d256cffc553bff6674f3b9c33e1d6af6",
+        "gguf_radar-0.2.8.dist-info/top_level.txt": "fb1f59e2430056ca1a8fb2bc9cc822c0ac4cf9d170b5a383d6f7c1b448a2772c",
+        "gguf_radar/__init__.py": "c57508084e3508d0d4e2a4d48cf420c7fed3eb17399bbb0fd5849c74df59b617",
+        "gguf_radar/__main__.py": "f89f24ac8e057f237964b7eb7e3230aa9b868ed6fb244e19061e0aaee2aa39b9",
+        "gguf_radar/_tlds.py": "48f7b3e6d34e0260d10619292a6133488ecf81c7313c08c21e315c4613c5d15e",
+        "gguf_radar/cdr.py": "21f8b8d2a27bb69522e491e735e2e8b6b8f0aa4ff5f78567a306f7a01b5583fd",
+        "gguf_radar/cli.py": "9bec0f684e47f1a890d7b4a99ef690fe45ae45c5221396163fb35df25f7d1a89",
+        "gguf_radar/compare_template.py": "36c6779c1ca2cc7ccd8166d2753876cb856c955ba59b8636c2e48e7b629ff038",
+        "gguf_radar/extract_template.py": "8487901a73c86c4809e4663d935f4975cb81992fbad554d6f3e8a1f39620fa1a",
+        "gguf_radar/hf_scanner.py": "2d77b20d999d1d1fb24f893053e1b0bf06ffd47a591109e8a743b06513d1856e",
+        "gguf_radar/known_templates.py": "671cb0421e81af6f7f2f70741d9eb602c2a174f98ba891ae68f837b031d84ee8",
+        "gguf_radar/parser.py": "99639eed2b0f649464ae34dc6edd4161196e2da82e21f022f476e4432f99f41f",
+        "gguf_radar/safe_text.py": "ef3c4763f05ee4ddcb2901fa65b7a268334b05461b71868ee0ebb6a5074abff6",
+        "gguf_radar/template_ast.py": "aa359d9ed2de379c76f5bbb18fb949c96edc265287e8f64b363101f05ab4dd69",
+        "gguf_radar/unused_tokens.py": "6616d308c779b60dd210fceef2a22f1eb4537a002c9deeaec312643566381087",
+        "gguf_radar/vocab_check.py": "e1ae02783b0c400f5874e35df18484f60d244dbc032845271bbf7ac8417af680"
+      },
+      "module": "gguf_radar",
+      "sha256": "f7623a1d1e157893b9ea53650b56b7b2d05811f902e2f15ed562e595930dd9e2",
+      "version": "0.2.8"
+    }
+  },
+  "schema_version": 1,
+  "scope": {
+    "bytecode": "only_non_loaded_cache_for_covered_sources",
+    "exclude": [
+      "dependencies",
+      "interpreter",
+      "external_launchers"
+    ],
+    "include": [
+      "complete_regular_package",
+      "stable_dist_info"
+    ],
+    "installed_dist_info_exceptions": [
+      "RECORD",
+      "INSTALLER",
+      "REQUESTED",
+      "direct_url.json"
+    ],
+    "unexpected_package_files": "reject"
+  }
+}

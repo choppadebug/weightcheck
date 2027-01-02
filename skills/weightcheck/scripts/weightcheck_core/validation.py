@@ -5,6 +5,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from . import integrity, trust
 from .common import (
     EXIT,
     MAX_MODEL,
@@ -27,6 +28,7 @@ def identities(records):
         name: dict(
             version=SCANNERS[name]["version"],
             installation=rec["fingerprint"],
+            integrity_policy=trust.approved_policy(name, rec),
             capabilities=SCANNERS[name]["capabilities"],
         )
         for name, rec in records.items()
@@ -42,6 +44,10 @@ def check(ok):
     require(ok, "INVALID_REPORT")
 
 
+def current_policy(name):
+    return None if name == "guard" else integrity.PINS[name]
+
+
 def check_scanner(c, selected):
     name = c["scanner"]
     spec = SCANNERS[name]
@@ -49,7 +55,10 @@ def check_scanner(c, selected):
     check(c["installation"] == identity["installation"] and valid_hash(c["installation"]))
     check(c["version"] == identity["version"] == spec["version"] and c["format"] in spec["formats"])
     check(identity["capabilities"] == spec["capabilities"] and valid_hash(c["sha256"]))
+    check(c["integrity_policy"] == identity["integrity_policy"])
     status = c["execution"]
+    if status != "refused":
+        check(c["integrity_policy"] == current_policy(name))
     code = c["process_exit"]
     check(status in ("refused", "launch_failed", "launched", "completed", "timeout"))
     check(type(c["partial"]) is bool and c["verdict"] in EXIT)
@@ -136,6 +145,16 @@ def evidence(r, preview=False):
         if r["command"] == "acquire":
             check(all(cont[k] == a[k] for k in ("repository", "revision", "file")))
     check(selected and selected.keys() <= SCANNERS.keys())
+    for name, identity in selected.items():
+        check(identity["version"] == SCANNERS[name]["version"])
+        check(identity["capabilities"] == SCANNERS[name]["capabilities"])
+        check(valid_hash(identity["installation"]))
+        pin = identity["integrity_policy"]
+        check(pin is None or valid_hash(pin))
+        if name == "guard":
+            check(pin is None)
+        elif preview or r["command"] == "acquire" or any(c["scanner"] == name for c in r["checks"]):
+            check(pin == integrity.reference(name)[1])
     check(type(a["size"]) is int and 0 < a["size"] <= MAX_MODEL and valid_hash(a["sha256"]))
     check(
         r["runtime"] in ("llama.cpp", "ollama", "lm-studio")
@@ -228,11 +247,27 @@ def complete(r, preview=False):
         return False
 
 
+def check_inventory(r):
+    inventory = r["scanners"]
+    check(inventory.keys() == SCANNERS.keys())
+    for name, s in inventory.items():
+        check(all(s[k] == v for k, v in SCANNERS[name].items()))
+        check(s["available"] is s["trusted"] is (s["state"] == "verified"))
+        check(s["registered"] is (s["state"] != "unregistered"))
+        check(valid_hash(s["installation"]) if s["registered"] else s["installation"] is None)
+        pin = s["integrity_policy"]
+        check(pin is None or valid_hash(pin))
+        if s["state"] in ("legacy", "unregistered") or name == "guard":
+            check(pin is None)
+        if s["trusted"]:
+            check(pin == current_policy(name))
+
+
 def validate(r, exit_code):
     """Validate semantics under the installed policy. Raises Failure on mismatch."""
     try:
         check(
-            r["schema_version"] == "2.0"
+            r["schema_version"] == "2.1"
             and r["policy_version"] == POLICY["version"]
             and r["version"] == "0.1.0"
         )
@@ -272,7 +307,10 @@ def validate(r, exit_code):
         check(
             ("scanners" not in r or cmd in ("doctor", "scanners"))
             and ("scanner" not in r or cmd in ("trust", "revoke"))
+            and ("integrity_policy" in r) == (cmd == "trust" and r["verdict"] == "PASS")
         )
+        if "scanners" in r:
+            check_inventory(r)
         for c in r["checks"]:
             check_scanner(c, r["required_scanners"])
             if c["verdict"] != "PASS":
@@ -293,12 +331,6 @@ def validate(r, exit_code):
                 evidence(r)
             elif cmd in ("doctor", "scanners"):
                 inventory = r["scanners"]
-                check(inventory.keys() == SCANNERS.keys())
-                for name, s in inventory.items():
-                    check(all(s[k] == v for k, v in SCANNERS[name].items()))
-                    check(s["available"] is s["trusted"] is (s["state"] == "verified"))
-                    if s["trusted"]:
-                        check(s["registered"] and valid_hash(s["installation"]))
                 if cmd == "doctor":
                     check(any(s["available"] for s in inventory.values()))
                     check(
@@ -309,6 +341,8 @@ def validate(r, exit_code):
                     )
             elif cmd in ("trust", "revoke"):
                 check(r["scanner"] in SCANNERS)
+                if cmd == "trust":
+                    check(r["integrity_policy"] == current_policy(r["scanner"]))
         if not assessment:
             check(
                 not r["checks"]

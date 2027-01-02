@@ -1,0 +1,22 @@
+{
+  "canary": {
+    "distribution": "c4nary",
+    "version": "0.3.1",
+    "sha256": "635ee6525b1539714e83c9b507874d05a209a0a8abc45c8959bf57f6b6e0f1bc",
+    "url": "https://files.pythonhosted.org/packages/3b/d9/64d91b435ab06efb7c008d45e7617bd336bc1a310a6af3b680cbe4b4a85d/c4nary-0.3.1-py3-none-any.whl",
+    "source": "https://github.com/paraxaQQ/canary/tree/b2eb66b8d2d3c737316518bb8b36afdd58e8fe85",
+    "review_date": "2026-12-30",
+    "source_comparison": "git_blobs_crlf_to_lf",
+    "provenance": "pypi_provenance_unavailable"
+  },
+  "radar": {
+    "distribution": "gguf-radar",
+    "version": "0.2.8",
+    "sha256": "f7623a1d1e157893b9ea53650b56b7b2d05811f902e2f15ed562e595930dd9e2",
+    "url": "https://files.pythonhosted.org/packages/e6/9c/62bf231f6046eb045ffcbaf4c2a55e5786ba9696564a51a914e65878db6b/gguf_radar-0.2.8-py3-none-any.whl",
+    "source": "https://github.com/Root0ne/gguf-radar/tree/d2d693c45bf75d67695f13f76d04e2684a5b22f8",
+    "review_date": "2026-12-30",
+    "source_comparison": "git_blobs_exact",
+    "provenance": "pypi_publish_statement_observed"
+  }
+}

@@ -26,6 +26,8 @@ python -I -S -B release/package_skill.py --check
 
 Build commands write local output to ignored `dist/`. For a temporary build pass `--output-dir DIR` to both packaging commands with the same private directory outside the checkout. Never attach a test build. CI verifies the tracked paths against the explicit public list in `tests/test_materials.py` and the skill manifest. Review changes to both lists and the frozen instruction and full skill inventory hash assertions before introducing a new candidate.
 
+Follow the [scanner integrity review](docs/scanner-integrity.md) before changing any wheel pins. Run `python -I -S -B release/generate_scanner_integrity.py check` for an offline structure check.
+
 Update `release/manifest.txt` only after auditing each included file. The second packaging command verifies existing output without rewriting it. Never commit model weights, user trust stores, payloads, secrets, third-party scanner code or raw scanner reports.
 
 **Manual release gates run separately.** Follow the [owner guide](docs/QUALIFICATION.md). `python -I -S -B release/qualify.py` requires all approved scanners and exercises every combination. `WEIGHTCHECK_LIVE=1` runs only the enabled subset in tests.test_live. The `WEIGHTCHECK_SYNTHETIC_REPO` and `WEIGHTCHECK_SYNTHETIC_REVISION` opt-in in tests.test_acquisition.Network checks only metadata for the current `tests.support.fixture()` (1,088 bytes). Leave these unset for offline runs. The separate authorized Hub command uses the larger pinned fixture. Check the [current fixture hashes](docs/QUALIFICATION.md#fixture-identities) before selecting either revision. Ordinary CI never qualifies a release.

@@ -17,8 +17,12 @@ else:
     _winapi = None
 
 BOOT = (
-    "import sys,runpy;sys.path.append(sys.argv.pop(1));"
-    "runpy.run_module(sys.argv.pop(1),run_name='__main__',alter_sys=True)"
+    "import sys,runpy,importlib.util,os;"
+    "site=sys.argv.pop(1);name=sys.argv.pop(1);sys.path.append(site);"
+    "spec=importlib.util.find_spec(name);"
+    "sys.pycache_prefix and spec and spec.origin==os.path.join(site,name,'__init__.py') "
+    "or sys.exit(3);"
+    "runpy.run_module(name,run_name='__main__',alter_sys=True)"
 )
 
 
@@ -199,9 +203,10 @@ class _ScannerWorkspace(tempfile.TemporaryDirectory):
 
 
 def invoke(name, rec, path, sha, execution):
+    require(trust.read().get(name) == rec, "TRUST_CHANGED", "INCOMPLETE")
     state = trust.status(name, rec)
     require(state == "verified", "TRUST_" + state.upper(), "INCOMPLETE")
-    with _ScannerWorkspace(dir=trust.initialize()) as tmp:
+    with _ScannerWorkspace(dir=trust.directory()) as tmp:
         args = [rec["python"], "-I", "-S", "-B", "-X", "utf8", "-X", "pycache_prefix=" + tmp]
         if name == "guard":
             args += [rec["source"], "--quiet", str(path)]
@@ -222,8 +227,9 @@ def invoke(name, rec, path, sha, execution):
         return PARSERS[name](code, output, path, sha)
 
 
-def check(r, path: Path, kind, scope, sha, only=None, optional=False):
-    records = trust.read()
+def check(r, records, path: Path, kind, scope, sha, only=None, optional=False):
+    # Only the initial selection can supply a check. Never resample a new identity.
+    trust.require_current(records)
     names = [
         n
         for n, s in SCANNERS.items()
@@ -266,6 +272,7 @@ def check(r, path: Path, kind, scope, sha, only=None, optional=False):
                 partial=partial,
                 sha256=sha,
                 installation=rec["fingerprint"],
+                integrity_policy=trust.approved_policy(name, rec),
                 **execution,
             )
         )
@@ -273,3 +280,4 @@ def check(r, path: Path, kind, scope, sha, only=None, optional=False):
             finding(r, reason, verdict, scope, scanner=name, format=kind)
         if partial and verdict in ("BLOCK", "REVIEW"):
             finding(r, "SCANNER_PARTIAL", "INCOMPLETE", scope, scanner=name)
+        trust.require_current(records)

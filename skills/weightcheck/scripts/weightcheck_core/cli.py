@@ -40,7 +40,7 @@ def parser():
             continue
         q.add_argument("--json", action="store_true")
         if name in ("trust", "revoke"):
-            q.add_argument("scanner", choices=SCANNERS)
+            q.add_argument("scanner")
             if name == "trust":
                 q.add_argument(
                     "--source",
@@ -91,19 +91,20 @@ def parser():
 def execute(r, a):
     cmd = a.command
     if cmd == "init":
-        trust.initialize()
+        trust.directory(create=True)
     elif cmd in ("doctor", "scanners"):
         r["scanners"] = trust.inventory()
         if cmd == "doctor":
             if not any(s["available"] for s in r["scanners"].values()):
                 finding(r, "NO_TRUSTED_SCANNER", "INCOMPLETE")
             for name, s in r["scanners"].items():
-                if s["state"] in ("changed", "incompatible", "unavailable"):
+                if s["state"] not in ("verified", "unregistered", "revoked"):
                     finding(r, "TRUST_" + s["state"].upper(), "INCOMPLETE", scanner=name)
     elif cmd == "trust":
-        trust.register(a.scanner, a.source, a.python)
+        r["integrity_policy"] = trust.register(a.scanner, a.source, a.python, approve=a.approve)
         r["scanner"] = a.scanner
     elif cmd == "revoke":
+        require(a.scanner in SCANNERS, "TRUST_UNKNOWN")
         records = trust.read()
         require(a.scanner in records, "NOT_REGISTERED")
         records[a.scanner]["enabled"] = False
@@ -141,8 +142,9 @@ def execute(r, a):
             reference_required=a.base is not None,
             sha256=a.sha256,
         )
+        records = {} if metadata else trust.read()
         if not metadata:
-            r["required_scanners"] = validation.identities(trust.read())
+            r["required_scanners"] = validation.identities(records)
         if remote_input:
             if a.revision is not None:
                 a.revision = a.revision.lower()
@@ -153,7 +155,7 @@ def execute(r, a):
             require(
                 a.revision is None or re.fullmatch("[0-9a-f]{40}", a.revision), "INVALID_REVISION"
             )
-            remote(r, a)
+            remote(r, a, records)
         else:
             require(
                 a.path
@@ -164,7 +166,7 @@ def execute(r, a):
                 not getattr(a, "preview_report", None) or getattr(a, "receipt", None),
                 "INVALID_ARGUMENTS",
             )
-            scan_local(r, a)
+            scan_local(r, a, records)
             if getattr(a, "receipt", None):
                 receipt = validation.prior_report(a.receipt, False)
                 if a.preview_report:
@@ -173,11 +175,7 @@ def execute(r, a):
                     )
                 validation.handoff(r, receipt, "acquire", a.path)
         if not metadata and cmd != "acquire":
-            require(
-                r["required_scanners"] == validation.identities(trust.read()),
-                "TRUST_CHANGED",
-                "INCOMPLETE",
-            )
+            trust.require_current(records)
 
 
 def main(argv=None):

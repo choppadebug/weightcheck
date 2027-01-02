@@ -8,9 +8,9 @@
 |---|---|---|
 | Remediation and regression coverage | Completed and independently verified | Source review confirmed controls for transfer scope, execution evidence, refusal, comparisons and receipt continuity. Repeat offline tests and examine actual receipts for the final tree. |
 | Historical skill and local Windows package consistency | Independently verified for the earlier candidate | The 19-file pre-revision package matched its source across two builds and extraction. Fresh doctor refused missing trust. The obsolete historical ZIP is excluded. See [candidate identities](../docs/EVALUATION.md#evidence-and-candidate-identity) for the three subsequent instruction changes. Recheck the exact final package. |
-| Source and dependency review | Pending | Recheck exact upstream revisions, release licenses, reviewed dependency hashes, parser contracts, policy and package contents after every candidate change. |
+| Source and dependency review | Pending | Check the [integrity manifest](../docs/scanner-integrity.md), runtime policy pins, legacy refusal, explicit reapproval and altered-copy tests. Recheck exact upstream revisions, release licenses, reviewed dependency hashes, parser contracts, policy and package contents after every candidate change. |
 | Final archive | Pending | Build twice from the exact clean commit, check extraction and installed behavior, compare across platforms and verify manifest, hashes and absence of secrets, caches and weights. Record a fresh SHA-256 and consider signing with a separately controlled key. |
-| Candidate identity | Requires maintainer action | Retain commit, archive and per-file hashes, actual command exits, environment and approvals. Internal software 0.1.0 and policy/schema 2.0 remain separate from the proposed tag. |
+| Candidate identity | Requires maintainer action | Retain commit, archive and per-file hashes, actual command exits, environment and approvals. Internal software 0.1.0 and model policy 2.0 and report schema 2.1 remain separate from the proposed tag. |
 
 ## Qualification
 

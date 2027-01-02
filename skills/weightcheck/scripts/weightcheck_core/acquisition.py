@@ -13,7 +13,7 @@ from .common import MAX_TEXT, MIB, SCANNERS, Failure, digest, finalize, finding,
 from .metadata import HEADER, SIDE, inspect_bytes
 
 
-def preview(r, args, folder):
+def preview(r, args, folder, records):
     artifact, index = hub.resolve(args.repo, args.file, args.revision, r)
     r["artifact"] = artifact
     r["selection"].update(repository=args.repo, file=args.file, revision=args.revision)
@@ -33,7 +33,7 @@ def preview(r, args, folder):
     if r["mode"] == "metadata":
         finding(r, "METADATA_ONLY", "INCOMPLETE")
         return
-    records = trust.read()
+    trust.require_current(records)
     names = r["required_scanners"].keys()
     if not names & {"guard", "radar"}:
         finding(r, "PREVIEW_SCANNER_REQUIRED", "INCOMPLETE")
@@ -53,14 +53,18 @@ def preview(r, args, folder):
     tpl = inspect_bytes(r, data, "gguf", size, "direct")
     prefix = folder / "prefix.gguf"
     prefix.write_bytes(data)
-    adapters.check(r, prefix, "gguf", "preview", r["prefix_sha256"], only={"guard"}, optional=True)
+    adapters.check(
+        r, records, prefix, "gguf", "preview", r["prefix_sha256"], only={"guard"}, optional=True
+    )
     if tpl:
         embedded = folder / "embedded"
         embedded.mkdir()
         text = embedded / "chat_template.jinja"
         text.write_bytes(tpl.encode())
         r["template_sha256"] = digest(text)
-        adapters.check(r, text, "template", "preview", digest(text), only={"radar"}, optional=True)
+        adapters.check(
+            r, records, text, "template", "preview", digest(text), only={"radar"}, optional=True
+        )
     if not r["checks"]:
         finding(r, "PREVIEW_SCANNER_REQUIRED", "INCOMPLETE")
     for name in SIDE:
@@ -72,7 +76,7 @@ def preview(r, args, folder):
         path.write_bytes(
             hub.transfer(hub.url(artifact, name), length, total=length, report=r, purpose=name)
         )
-        sidecar(r, path, tpl, hygiene=True)
+        sidecar(r, records, path, tpl, hygiene=True)
     reference(r, args.base, tpl)
 
 
@@ -97,20 +101,21 @@ def publish(r, path, dest):
     r.update(success)
 
 
-def remote(r, args):
+def remote(r, args, entries):
     acquire = r["command"] == "acquire"
     if r["mode"] == "metadata":
-        preview(r, args, None)
+        preview(r, args, None, entries)
         return
     try:
-        dest = local(args.destination, True) if acquire else trust.initialize()
+        dest = (
+            local(args.destination, True) if acquire else (trust.directory() if entries else None)
+        )
     except FileNotFoundError:
         raise Failure("DESTINATION_MISSING", "INCOMPLETE") from None
     prior = validation.preflight(r, args) if acquire and args.preview_report else None
-    entries = trust.read()
     with tempfile.TemporaryDirectory(dir=dest, prefix=".weightcheck-") as tmp:
         folder = Path(tmp)
-        preview(r, args, folder)
+        preview(r, args, folder, entries)
         if not acquire or r["findings"]:
             finding(r, "LOCAL_VERIFICATION_REQUIRED", "INCOMPLETE")
             return
@@ -118,10 +123,11 @@ def remote(r, args):
         if prior:
             validation.handoff(r, prior, "preview")
         artifact = r["artifact"]
-        require(entries == trust.read(), "TRUST_CHANGED", "INCOMPLETE")
+        trust.require_current(entries)
         for name, rec in entries.items():
             if rec["enabled"] and "gguf" in SCANNERS[name]["formats"]:
-                require(trust.status(name, rec) == "verified", "TRUST_UNAVAILABLE", "INCOMPLETE")
+                state = trust.status(name, rec)
+                require(state == "verified", "TRUST_" + state.upper(), "INCOMPLETE")
         target = dest / Path(args.file).name
         require(
             not os.path.lexists(target) and not os.path.lexists(str(target) + ".receipt.json"),
@@ -144,11 +150,11 @@ def remote(r, args):
         require(hashlib.sha256(data).hexdigest() == r["prefix_sha256"], "PREFIX_MISMATCH", "BLOCK")
         r.update(stage="assessing", bytes_verified=True)
         inspect_bytes(r, data, "gguf", size, "direct")
-        adapters.check(r, path, "gguf", "direct", args.sha256)
+        adapters.check(r, entries, path, "gguf", "direct", args.sha256)
         if digest(path) != args.sha256:
             r["bytes_verified"] = False
             raise Failure("ARTIFACT_CHANGED", "BLOCK")
-        require(entries == trust.read(), "TRUST_CHANGED", "INCOMPLETE")
+        trust.require_current(entries)
         r["stage"] = "assessed"
         if finalize(r)["policy_accepted"]:
             try:

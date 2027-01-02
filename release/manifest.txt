@@ -3,6 +3,7 @@ SKILL.md
 references/policies.json
 references/report.schema.json
 references/runtimes.md
+references/scanner-integrity.json
 references/scanners.json
 references/setup.md
 references/workflows.md
@@ -14,6 +15,7 @@ scripts/weightcheck_core/assessment.py
 scripts/weightcheck_core/cli.py
 scripts/weightcheck_core/common.py
 scripts/weightcheck_core/hub.py
+scripts/weightcheck_core/integrity.py
 scripts/weightcheck_core/metadata.py
 scripts/weightcheck_core/trust.py
 scripts/weightcheck_core/validation.py

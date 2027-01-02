@@ -2,7 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
-    "schema_version": {"const":"2.0"},
+    "integrity_policy": {"$ref":"#/$defs/policyId"},
+    "schema_version": {"const":"2.1"},
     "version": {"const":"0.1.0"},
     "policy_version": {"const":"2.0"},
     "timestamp": {
@@ -91,6 +92,7 @@
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           },
+          "integrity_policy": {"$ref":"#/$defs/policyId"},
           "execution": {
             "enum": ["refused","launch_failed","launched","timeout","completed"]
           },
@@ -101,7 +103,13 @@
             ]
           }
         },
-        "required": ["scanner","version","format","scope","verdict","partial","sha256","installation","execution","process_exit"],
+        "required": ["scanner","version","format","scope","verdict","partial","sha256","installation","integrity_policy","execution","process_exit"],
+        "if": {"properties":{"scanner":{"const":"guard"}}},
+        "then": {"properties":{"integrity_policy":{"type":"null"}}},
+        "else": {
+          "if": {"properties":{"execution":{"not":{"const":"refused"}}}},
+          "then": {"properties":{"integrity_policy":{"type":"string"}}}
+        },
         "additionalProperties": false
       }
     },
@@ -321,6 +329,7 @@
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           },
+          "integrity_policy": {"$ref":"#/$defs/policyId"},
           "capabilities": {
             "type": "array",
             "items": {
@@ -329,7 +338,7 @@
             }
           }
         },
-        "required": ["version","installation","capabilities"],
+        "required": ["version","installation","integrity_policy","capabilities"],
         "additionalProperties": false
       }
     },
@@ -396,6 +405,16 @@
   "required": ["schema_version","version","policy_version","timestamp","command","runtime","verdict","coverage","recommended_action","placed","acquisition_allowed","assessment_completed","policy_accepted","bytes_verified","findings","checks","comparisons","related","transfers"],
   "additionalProperties": false,
   "allOf": [
+    {
+      "if": {"properties":{"command":{"const":"trust"},"verdict":{"const":"PASS"}}},
+      "then": {
+        "required": ["integrity_policy"],
+        "if": {"properties":{"scanner":{"const":"guard"}}},
+        "then": {"properties":{"integrity_policy":{"type":"null"}}},
+        "else": {"properties":{"integrity_policy":{"type":"string"}}}
+      },
+      "else": {"not":{"required":["integrity_policy"]}}
+    },
     {
       "if": {
         "properties": {
@@ -831,6 +850,7 @@
     }
   ],
   "$defs": {
+    "policyId": {"anyOf":[{"type":"string","pattern":"^[a-f0-9]{64}$"},{"type":"null"}]},
     "inventory": {
       "type": "object",
       "properties": {
@@ -853,7 +873,7 @@
         },
         "available": {"type":"boolean"},
         "state": {
-          "enum": ["verified","changed","unavailable","unregistered","revoked","incompatible"]
+          "enum": ["verified","changed","unavailable","unregistered","revoked","incompatible","legacy","policy_changed","package_mismatch","layout","limit","reference_missing","reference_invalid","reference_lost"]
         },
         "trusted": {"type":"boolean"},
         "registered": {"type":"boolean"},
@@ -867,6 +887,7 @@
             {"type":"null"}
           ]
         },
+        "integrity_policy": {"$ref":"#/$defs/policyId"},
         "approved": {
           "anyOf": [
             {
@@ -886,7 +907,7 @@
           "minLength": 1
         }
       },
-      "required": ["version","formats","capabilities","available","state","trusted","registered","discovered","installation","approved","source","command"],
+      "required": ["version","formats","capabilities","available","state","trusted","registered","discovered","installation","integrity_policy","approved","source","command"],
       "additionalProperties": true
     }
   }

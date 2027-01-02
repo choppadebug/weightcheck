@@ -6,7 +6,7 @@ The user wants to inspect a model before a local runtime can consume it. A publi
 |---|---|---|
 | Hidden instructions | Static scanner adapters, inert comparisons, no template rendering | Semantic threats, encodings and novel techniques may escape detection |
 | Prompt injection through findings | Fixed field names, codes and enumerations. No scanner prose, paths to local inputs, raw templates or exceptions | Remote identifiers are bounded data and still untrusted |
-| Scanner substitution | Explicit user enrollment, isolated interpreter flags, tree hashes and private working directories | Initial compromise, malicious native libraries, interpreter support files or same-user races |
+| Scanner substitution | Reviewed script or package bytes, manual approval, per-package policy binding, isolated imports, installation fingerprints and private working directories | Compromised review inputs or initial dependencies, malicious native libraries, interpreter support files or same-user races |
 | Changed download | Pin ID, path, commit, size, digest and prefix. Rescan staged bytes | A publisher can intentionally distribute matching harmful bytes |
 | Unsafe placement | Reject unsafe names, symlinks, junctions and occupied targets | Requires user-controlled stable parent directories and local filesystems |
 | Partial coverage | Non-PASS on missing required checks. Keep omissions separate from risk | Selected policy can be narrower than actual runtime behavior |

@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from . import integrity
 from .common import MIB, SCANNERS, Failure, digest, local, now, require, strict_json
 
 
@@ -22,9 +23,10 @@ def home() -> Path:
     return root
 
 
-def initialize():
+def directory(*, create=False):
     root = home()
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if create:
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
     local(root, True)
     if os.name != "nt":
         require(
@@ -35,12 +37,11 @@ def initialize():
 
 
 def read():
-    if not home().exists():
+    try:
+        path = local(directory() / "trust.json")
+    except FileNotFoundError:
         return {}
-    path = initialize() / "trust.json"
-    if not path.exists():
-        return {}
-    require(local(path).stat().st_size < MIB, "CONFIG_SIZE")
+    require(path.stat().st_size < MIB, "CONFIG_SIZE")
     data = strict_json(path.read_text("utf8"))
     require(isinstance(data, dict) and data.keys() <= SCANNERS.keys(), "CONFIG_FORMAT")
     for rec in data.values():
@@ -58,58 +59,69 @@ def read():
     return data
 
 
+def require_current(records):
+    """Stop if the original command's registrations changed, even on reapproval."""
+    require(records == read(), "TRUST_CHANGED", "INCOMPLETE")
+
+
 def save(records):
-    root = initialize()
-    with tempfile.NamedTemporaryFile("w", dir=root, delete=False) as f:
-        json.dump(records, f, indent=2)
-    os.replace(f.name, root / "trust.json")
+    root = directory(create=True)
+    stream = tempfile.NamedTemporaryFile("w", dir=root, delete=False)
+    try:
+        with stream:
+            json.dump(records, stream, indent=2)
+        os.replace(stream.name, root / "trust.json")
+    except BaseException:
+        # Windows must close the handle before either replacement or deletion.
+        try:
+            Path(stream.name).unlink(missing_ok=True)
+        except OSError as cleanup:
+            raise Failure("TRUST_CLEANUP") from cleanup
+        raise
 
 
-def fingerprint(name: str, python: Path, source: Path):
+def observe(name: str, python: Path, source: Path):
+    """Return one full installation fingerprint and the applicable reviewed policy."""
     spec = SCANNERS[name]
     h = hashlib.sha256()
 
     def add(key, path):
-        h.update(key.encode() + b"\0" + digest(path).encode())
+        value = digest(path)
+        h.update(key.encode() + b"\0" + value.encode())
+        return value
 
-    add(str(python), local(python))
-    h.update(str(source).encode() + b"\0")
-    if name == "guard":
-        require(
-            local(source).stat().st_size <= MIB and digest(source) == spec["sha256"],
-            "UNSUPPORTED_BUILD",
-        )
-        add(str(source), source)
-    else:
-        local(source, True)
-        module = spec["module"]
-        metadata = list(source.glob(module + "-*.dist-info"))
-        require(
-            len(metadata) == 1
-            and metadata[0].name == f"{module}-{spec['version']}.dist-info"
-            and (source / module / "__main__.py").is_file(),
-            "UNSUPPORTED_BUILD",
-        )
-        # Never import the site to determine its version. No .pth processing.
-        total = count = 0
-        for root, dirs, files in os.walk(source, onerror=_raise):
-            dirs.sort()
-            for item in dirs:
-                local(Path(root) / item, True)
-            for item in sorted(files):
-                p = Path(root) / item
-                total += local(p).stat().st_size
-                count += 1
-                require(total <= 1024 * MIB and count <= 30000, "INSTALLATION_LIMIT")
-                add(p.relative_to(source).as_posix(), p)
-    return h.hexdigest()
+    pin = None
+    try:
+        add(str(python), local(python))
+        h.update(str(source).encode() + b"\0")
+        if name == "guard":
+            require(
+                local(source).stat().st_size <= MIB and add(str(source), source) == spec["sha256"],
+                "UNSUPPORTED_BUILD",
+            )
+        else:
+            item, pin = integrity.reference(name)
+            integrity.verify_site(local(source, True), item, add)
+    except Failure as err:
+        if name != "guard" and err.code == "UNSAFE_PATH":
+            raise Failure("TRUST_LAYOUT", "INCOMPLETE") from None
+        raise
+    except (OSError, UnicodeError):
+        raise Failure("TRUST_UNAVAILABLE", "INCOMPLETE") from None
+    return h.hexdigest(), pin
 
 
-def _raise(error):
-    raise error
+def approved_policy(name, record):
+    """Never reflect a malformed stored value into reports."""
+    value = record.get("integrity_policy")
+    if name != "guard" and isinstance(value, str) and integrity.DIGEST.fullmatch(value):
+        return value
+    return None
 
 
-def register(name, source, python):
+def register(name, source, python, *, approve):
+    require(name in SCANNERS, "TRUST_UNKNOWN")
+    require(approve is True, "APPROVAL_REQUIRED")
     require(Path(source).is_absolute() and Path(python).is_absolute(), "ABSOLUTE_PATH_REQUIRED")
     try:
         exe = local(Path(python).resolve(strict=True))
@@ -124,20 +136,43 @@ def register(name, source, python):
         path = local(source, name != "guard")
     except FileNotFoundError:
         raise Failure("SCANNER_SOURCE_MISSING", "INCOMPLETE") from None
+    except Failure as err:
+        if name != "guard" and err.code == "UNSAFE_PATH":
+            raise Failure("TRUST_LAYOUT", "INCOMPLETE") from None
+        raise
     spec = SCANNERS[name]
     records = read()
-    records[name] = dict(
+    fingerprint, pin = observe(name, exe, path)
+    record = dict(
         python=str(exe),
         source=str(path),
         version=spec["version"],
         enabled=True,
-        fingerprint=fingerprint(name, exe, path),
+        fingerprint=fingerprint,
         approved=now(),
         trust="user_approved",
         capabilities=spec["capabilities"],
         publisher_verified=False,
     )
+    if name != "guard":
+        record["integrity_policy"] = pin
+        # Keep 2B approval IDs for read-only compatibility with historical holds.
+        record["approval_id"] = os.urandom(16).hex()
+        require(observe(name, exe, path) == (fingerprint, pin), "TRUST_CHANGED", "INCOMPLETE")
+    require_current(records)
+    records[name] = record
     save(records)
+    return pin
+
+
+def historical_hold(name, record):
+    approval = record.get("approval_id")
+    require(
+        isinstance(approval, str) and re.fullmatch("[0-9a-f]{32}", approval),
+        "TRUST_POLICY_CHANGED",
+        "INCOMPLETE",
+    )
+    return home() / f"{name}-{approval}.reference-lost"
 
 
 def status(name, record):
@@ -151,12 +186,29 @@ def status(name, record):
         or record.get("capabilities") != SCANNERS[name]["capabilities"]
     ):
         return "incompatible"
+    if name != "guard":
+        if "integrity_policy" not in record:
+            return "legacy"
+        if name not in integrity.PINS:
+            return "reference_invalid"
+        if approved_policy(name, record) != integrity.PINS[name]:
+            return "policy_changed"
     try:
-        actual = fingerprint(name, Path(record["python"]), Path(record["source"]))
+        if name != "guard":
+            hold = historical_hold(name, record)
+            try:
+                hold.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                return "reference_lost"
+        actual, _ = observe(name, Path(record["python"]), Path(record["source"]))
         return "verified" if actual == record["fingerprint"] else "changed"
-    except Failure:
+    except Failure as err:
+        if err.code.startswith("TRUST_"):
+            return err.code.removeprefix("TRUST_").lower()
         return "changed"
-    except OSError:
+    except (OSError, ValueError):
         return "unavailable"
 
 
@@ -186,6 +238,7 @@ def inventory():
             available=state == "verified",
             trusted=state == "verified",
             installation=rec["fingerprint"] if rec else None,
+            integrity_policy=approved_policy(name, rec) if rec else None,
             approved=rec.get("approved") if rec else None,
         )
     return result

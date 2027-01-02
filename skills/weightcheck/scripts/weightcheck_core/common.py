@@ -88,7 +88,7 @@ def local(path, directory=False) -> Path:
 
 def report(command, runtime="unknown"):
     return dict(
-        schema_version="2.0",
+        schema_version="2.1",
         related=[],
         transfers=[],
         bytes_verified=False,
@@ -106,6 +106,20 @@ def report(command, runtime="unknown"):
 
 def finding(r, code, verdict, scope="direct", **details):
     hints = {
+        "TRUST_LEGACY": "Have the operator review and explicitly reapprove the installed package.",
+        "TRUST_POLICY_CHANGED": "Review the new integrity policy and reapprove manually.",
+        "TRUST_CHANGED": "Stop and review the interpreter and installation before reapproval.",
+        "TRUST_PACKAGE_MISMATCH": "Review the scanner files against the pinned wheel. Rebuild a clean environment if needed.",
+        "TRUST_LAYOUT": "Use the dedicated non-editable site-packages directory with no conflicting files.",
+        "TRUST_LIMIT": "Check the scan environment size and directory layout.",
+        "TRUST_REFERENCE_MISSING": "Restore the complete reviewed skill and run doctor again.",
+        "TRUST_REFERENCE_LOST": "Historical hold. Review and explicitly reapprove this package.",
+        "TRUST_REFERENCE_INVALID": "Check the skill and its integrity reference against a reviewed copy.",
+        "TRUST_INCOMPATIBLE": "Check the supported scanner version and capabilities before reapproval.",
+        "TRUST_CLEANUP": "Registry update failed. Inspect the private trust directory for a temporary copy.",
+        "TRUST_UNAVAILABLE": "Check the registered paths and permissions.",
+        "TRUST_UNKNOWN": "Use a scanner listed in the installed registry.",
+        "TRUST_REVOKED": "Leave disabled unless the operator explicitly approves again.",
         "SCANNER_SOURCE_MISSING": "Save the reviewed script or install the dedicated package first. Supply its existing absolute path.",
         "INTERPRETER_MISSING": "Choose an existing absolute Python executable.",
         "INPUT_UNAVAILABLE": "Check the existing local input file and its permissions.",

@@ -13,6 +13,7 @@ from weightcheck_core.common import digest
 from weightcheck_core.metadata import HEADER
 
 from tests.qualification import contracts, public_fixture, qualify
+from tests.scanner_fixtures import install
 from tests.support import (
     TEMPLATE,
     TOOL_TEMPLATE,
@@ -160,16 +161,7 @@ class GateMechanics(Workspace):
 
     def test_synthetic_matrix(self):
         self.approve()
-        for scanner, module, version, source in (
-            ("radar", "gguf_radar", "0.2.8", RADAR),
-            ("canary", "c4nary", "0.3.1", CANARY),
-        ):
-            site = self.root / scanner
-            package = site / module
-            package.mkdir(parents=True)
-            (package / "__init__.py").touch()
-            (package / "__main__.py").write_text(source)
-            (site / f"{module}-{version}.dist-info").mkdir()
+        for scanner, site in install(self, {"radar": RADAR, "canary": CANARY}).items():
             self.assertEqual(
                 call("trust", scanner, "--source", site, "--approve")["verdict"], "PASS"
             )

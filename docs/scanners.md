@@ -2,6 +2,8 @@
 
 For installation, human approval and verification, choose [GGUF Guard](manual-installation.md#gguf-guard), [GGUF Radar](manual-installation.md#gguf-radar) or [Canary](manual-installation.md#canary). Start with Guard for a minimal local GGUF check. A Modelfile requires Guard. Preview and pinned acquisition require Guard or Radar. All enabled applicable scanners must complete successfully for PASS. [Verify readiness](manual-installation.md#verify-your-setup) before assessment.
 
+Guard keeps its script digest. Radar and Canary use [exact reviewed package bytes](scanner-integrity.md) before registration and launch. Review dependencies separately. The Radar provenance statement has no independent cryptographic verification here. Canary has an unsigned source commit and no observed PyPI publisher attestation. Neither approval authenticates the publisher.
+
 Source review snapshot of 22 December 2026. Activity dates are historical. The [evaluation](EVALUATION.md) distinguishes Windows integration records on synthetic inputs from release qualification and detection quality. The full platform matrix remains open.
 
 | Project and observed activity | License and platform evidence | Local and remote capabilities | Integration |

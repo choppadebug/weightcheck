@@ -17,21 +17,33 @@ Use user-only ACLs on Windows. The POSIX application directory must be user-owne
 | State | Meaning | Next step |
 |---|---|---|
 | `unregistered` | No record for this user. Software may already be installed. | Review the installation before registering it. |
-| `verified` | Enabled, compatible and matching the recorded fingerprint. | Check capabilities for the intended inputs. |
-| `changed` | Fingerprint mismatch or an installation integrity check failed. | Stop and investigate changes. |
-| `unavailable` | An operating system error prevented verification. | Check paths and permissions. |
+| `verified` | Enabled, compatible, matching the recorded fingerprint and passing current integrity checks. | Check capabilities for the intended inputs. |
+| `changed` | Interpreter, installation fingerprint or Guard source changed. | Stop and investigate changes. |
+| `unavailable` | Files or interpreter inaccessible. | Check paths and permissions. |
+| `legacy` | Package approved before integrity enforcement. | Review and explicitly reapprove or revoke. |
+| `policy_changed` | Approved package policy is invalid or differs from the current one. | Review the new scope and repeat registration. |
+| `package_mismatch` | Missing or modified covered file. | Investigate and restore a clean reviewed installation. |
+| `layout` / `limit` | Unsafe, ambiguous, unsupported or oversized tree. | Check the dedicated site and rebuild if needed. |
+| `reference_missing` / `reference_invalid` | Bundled evidence missing or inconsistent. | Restore the reviewed skill and repeat doctor. |
+| `reference_lost` | An experimental helper recorded a persistent hold for this approval. | Check the restored reference and explicitly register again. |
 | `incompatible` | The record’s version, trust designation or capabilities differ from the current requirements. | Review compatibility before registering again. |
 | `revoked` | The registration remains on file but is disabled. | Leave disabled unless explicitly reviewed again. |
 
-Only `verified` sets both `trusted` and `available` to true. `registered` indicates a record, including a revoked one. Doctor reports `NO_TRUSTED_SCANNER` if none is available. A changed, unavailable or incompatible registration can make preflight incomplete even when another scanner is verified. Doctor does not run scanner code. Successful execution requires a completed check in an assessment.
+Only `verified` sets both `trusted` and `available` to true. `registered` indicates a record, including a revoked one. Doctor reports `NO_TRUSTED_SCANNER` if none is available. Any enabled registration that fails verification makes doctor incomplete even when another scanner is verified. Doctor and scanners are read-only. Neither creates a registry, changes eligibility persistently nor runs scanner code. Temporary assessment workspaces are removed after use. Successful execution requires a completed check in an assessment.
 
 ## What approval covers
 
 Only the human operator should [register a scanner](manual-installation.md#manual-scanner-setup-for-humans). The record includes the canonical source and interpreter, version, capabilities, timestamp, installation fingerprint, status and provenance flag. The approval flag cannot authenticate the caller. Restrict agent access to enrollment and revocation. Serialize edits to prevent concurrent changes.
 
-Guard is compared to the exact reviewed script hash. Radar and Canary require matching distribution directory names and module entry files. Before invocation WeightCheck checks the interpreter executable and the entire approved package directory, including dependencies and caches. This can be slow. Adding files can cause drift. Limit each environment to 30,000 files and 1 GiB. Tools run with `-I -S -B`, a fresh cache prefix and explicit script or module. Wrappers and .pth startup hooks are bypassed. Changes to base libraries, DLLs, external links outside the trust scope or the OS may escape detection. Version metadata is forgeable.
+Guard keeps its exact reviewed script hash. Radar and Canary require exact [package inventories](scanner-integrity.md) including stable distribution metadata. Each approval binds its scanner's integrity policy ID. Registration observes the package and fingerprint twice before saving. Doctor and every launch recheck enabled compatible approvals. The local fingerprint includes the interpreter executable and the entire supplied site, including dependencies, caches and installer records. Limit each site to 30,000 files, 30,000 directories, depth 64 and 1 GiB. Tools run with `-I -S -B`, a fresh cache prefix and explicit script or module. Wrappers and .pth startup hooks are bypassed. Changes to base libraries, DLLs and the OS can escape detection. Prevent concurrent writers between verification and use.
 
-This is user-approved trust on first use plus subsequent integrity checks. Publisher authentication is separate and always marked unverified by WeightCheck. [Manual verification](manual-installation.md) is the human operator's responsibility.
+Existing valid Guard approvals carry over. Legacy package records stay readable and revocable. After review, repeat just the [Radar](manual-installation.md#gguf-radar) or [Canary](manual-installation.md#canary) trust command for a matching installation. Restore the exact approved installation after drift or review and explicitly register a replacement. A changed applicable policy or supported version requires fresh approval.
+
+Missing or invalid package evidence refuses use for as long as verification fails. Once the reviewed reference is restored, the helper reevaluates the complete installation and approval. Revoke explicitly if you suspect compromise. A revoked registration stays disabled until deliberate reapproval.
+
+**Experimental upgrades.** Keep any existing `NAME-APPROVALID.reference-lost` files with the registry. Earlier experimental helpers could create these holds during observation. The current helper never creates or deletes them. A matching hold still blocks the original approval, even with a restored reference. After review, a successful manual registration gives that scanner a fresh approval ID. Other valid approvals need no migration.
+
+**Shared profiles.** Verify the intended helper revision and installed files in every client and retire obsolete copies. The running helper decides which registry fields and reports it enforces. Older helpers can accept newer approvals without applying all checks. Historical reports retain only the guarantees of their producer.
 
 ## Update or revoke a scanner
 

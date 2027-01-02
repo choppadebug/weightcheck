@@ -33,6 +33,7 @@ docs/architecture.md
 docs/limitations.md
 docs/manual-installation.md
 docs/report-schema.md
+docs/scanner-integrity.md
 docs/scanners.md
 docs/threat-model.md
 docs/trust-management.md
@@ -40,21 +41,26 @@ docs/use-cases.md
 examples/demo.py
 pyproject.toml
 release/CHECKLIST.md
+release/generate_scanner_integrity.py
 release/manifest.txt
 release/package_skill.py
+release/scanner-sources.json
 release/qualify.py
 release/validate_report.py
 tests/__init__.py
 tests/qualification.py
+tests/scanner_fixtures.py
 tests/support.py
 tests/test_acquisition.py
 tests/test_contracts.py
 tests/test_distribution.py
+tests/test_enforcement.py
 tests/test_gates.py
 tests/test_live.py
 tests/test_materials.py
 tests/test_remediation.py
 tests/test_reports.py
+tests/test_scanner_integrity.py
 tests/test_workflow.py
 """.splitlines()
 )
@@ -63,7 +69,9 @@ tests/test_workflow.py
 class Materials(unittest.TestCase):
     def test_public_inventory(self):
         manifest = (ROOT / "release/manifest.txt").read_text().splitlines()
-        self.assertEqual(len(set(manifest)), 19)
+        self.assertEqual(len(set(manifest)), 21)
+        self.assertIn("scripts/weightcheck_core/integrity.py", manifest)
+        self.assertIn("references/scanner-integrity.json", manifest)
         approved = PUBLIC | {"skills/weightcheck/" + name for name in manifest}
         for name in approved:
             path = ROOT / name

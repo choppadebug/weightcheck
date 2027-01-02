@@ -466,7 +466,7 @@ class Contracts(Workspace):
                 side_effect=result,
             ),
         ):
-            adapters.check(r, self.path, "gguf", "direct", "a" * 64)
+            adapters.check(r, records, self.path, "gguf", "direct", "a" * 64)
         self.assertEqual(finalize(r)["verdict"], "BLOCK")
         self.assertEqual(r["coverage"], "partial")
 
@@ -480,6 +480,8 @@ class Contracts(Workspace):
             "-I",
             "-S",
             "-B",
+            "-X",
+            "pycache_prefix=" + str(self.root / "isolated"),
             "-c",
             adapters.BOOT,
             str(self.root),

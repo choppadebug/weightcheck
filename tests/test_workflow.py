@@ -8,6 +8,7 @@ from unittest.mock import patch
 from weightcheck_core import adapters, trust
 from weightcheck_core.common import MAX_TEXT, digest
 
+from tests.scanner_fixtures import install
 from tests.support import SKILL, TEMPLATE, Workspace, call, fixture
 
 
@@ -41,14 +42,8 @@ class PolicyTests(Workspace):
             self.assertEqual(self.scan()["verdict"], "INCOMPLETE")
 
     def test_package_changes(self):
-        (self.root / "gguf_radar").mkdir()
-        (self.root / "gguf_radar/__main__.py").write_text("")
-        (self.root / "gguf_radar-0.2.8.dist-info").mkdir()
-        site = self.root / "site"
-        site.mkdir()
-        for item in self.root.glob("gguf_radar*"):
-            item.rename(site / item.name)
-        trust.register("radar", site, sys.executable)
+        site = install(self, {"radar": "# inert"})["radar"]
+        trust.register("radar", site, sys.executable, approve=True)
         (site / "dependency.py").write_text("# change")
         self.assertEqual(call("doctor")["scanners"]["radar"]["state"], "changed")
 
@@ -59,7 +54,7 @@ class PolicyTests(Workspace):
         trust.save(data)
         self.assertEqual(self.scan()["verdict"], "INCOMPLETE")
         self.assertEqual(
-            call("trust", "radar", "--source", self.root, "--approve")["verdict"], "ERROR"
+            call("trust", "radar", "--source", self.root, "--approve")["verdict"], "INCOMPLETE"
         )
 
     def test_benign_tool_template(self):

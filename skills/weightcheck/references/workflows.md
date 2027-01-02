@@ -49,7 +49,7 @@ $v = $raw | ConvertFrom-Json
 if ($v.verdict -ne 'PASS' -or $v.coverage -ne 'complete' -or !$v.bytes_verified -or $v.continuity.previous -ne 'acquire') { throw 'Stop' }
 ```
 
-Require unchanged repository, revision and file across continuity records, approved fingerprints, versions, capabilities, runtime, policy and reference digest. Keep the caller's independent evidence for the original reference. Missing or unexplained differences stop configuration even if another check passed. Never load a model to test it.
+Require unchanged repository, revision and file across continuity records, approved fingerprints and scanner integrity policy IDs, versions, capabilities, runtime, policy and reference digest. Keep the caller's independent evidence for the original reference. Missing or unexplained differences stop configuration even if another check passed. Never load a model to test it.
 
 ## Other local inputs
 
